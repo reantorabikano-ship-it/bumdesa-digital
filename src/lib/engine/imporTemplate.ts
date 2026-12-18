@@ -98,7 +98,7 @@ const ATURAN: [RegExp, string][] = [
   [/bunga bank|jasa giro|bunga tabungan/, 'm-bunga'],
   [/pinjaman bank|kredit bank|\bkur\b/, 'm-pinjaman'],
   [/pinjaman/, 'm-pinjaman-lain'],
-  [/pelunasan piutang|bayar piutang|cicilan (dari )?pelanggan|terima piutang/, 'm-piutang'],
+  [/pelunasan (piutang|kasbon|bon)|bayar (piutang|kasbon|bon)|cicilan (dari )?pelanggan|terima piutang/, 'm-piutang'],
   [/jual|penjualan|pendapatan|omzet|omset|iuran|tiket|retribusi|parkir|rekening air|pemakaian air|honor tampil|setoran (harian|kasir)/, 'm-pendapatan'],
   [/lain-lain|lainnya|barang bekas|kardus/, 'm-lain'],
   // uang keluar

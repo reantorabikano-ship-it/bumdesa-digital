@@ -19,6 +19,7 @@
     if (!baru) return;
     const b = baru;
     if (!b.nama.trim()) return toast(b.jenis === 'bank' ? 'Isi nama bank' : 'Isi nama kas');
+    if (/^[\d.,\s]+$/.test(b.nama.trim())) return toast('Isi nama, bukan jumlah uang. Saldonya diisi di Lainnya › Saldo awal');
     mutate((d) => { tambahRekening(d, { nama: b.nama.trim(), noRekening: b.no.trim() || undefined, jenis: b.jenis, unitId: b.unitId }); }, ['Tambah tempat uang', b.nama]);
     toast(`${b.nama.trim()} ditambahkan`);
     baru = null;
@@ -27,6 +28,7 @@
     if (!ubah) return;
     const u = ubah;
     if (!u.nama.trim()) return toast('Nama tidak boleh kosong');
+    if (/^[\d.,\s]+$/.test(u.nama.trim())) return toast('Isi nama, bukan jumlah uang. Saldonya diisi di Lainnya › Saldo awal');
     if (!u.aktif && u.id === 'kas-tunai') return toast('Kas utama tidak bisa dinonaktifkan');
     mutate((d) => { ubahKas(d, u.id, u.nama, u.no); const k = d.tempatUang.find((x) => x.id === u.id); if (k) k.aktif = u.aktif; }, ['Ubah tempat uang', u.nama]);
     ubah = null;
@@ -75,6 +77,7 @@
         {#if baru.jenis === 'bank'}<div class="row field"><label for="k-no">No. rekening</label><input id="k-no" bind:value={baru.no} inputmode="numeric" placeholder="Opsional" /></div>{/if}
         {#if unitOpts.length > 1}<div class="row field"><label for="k-unit">Dipegang oleh</label><Select id="k-unit" bind:value={baru.unitId} options={unitOpts} /></div>{/if}
       </div>
+      <div class="section-foot">Saldo uang sebelum memakai aplikasi diisi di Lainnya › Saldo awal.</div>
     </div>
     <button class="btn block" onclick={tambah}>Tambah</button>
   </Modal>
@@ -89,6 +92,7 @@
         {#if ubah.jenis === 'bank'}<div class="row field"><label for="ku-no">No. rekening</label><input id="ku-no" bind:value={ubah.no} inputmode="numeric" placeholder="Opsional" /></div>{/if}
         {#if ubah.id !== 'kas-tunai'}<div class="row"><span class="main">Aktif</span><Switch bind:checked={ubah.aktif} label="Aktif" /></div>{/if}
       </div>
+      <div class="section-foot">Ini hanya nama tempat uang. Saldo uang sebelum memakai aplikasi diisi di Lainnya › Saldo awal.</div>
     </div>
     {#if ubah.id !== 'kas-tunai'}<div class="section"><div class="group"><button class="row tap danger center-text" onclick={hapus}>Hapus</button></div></div>{/if}
   </Modal>
