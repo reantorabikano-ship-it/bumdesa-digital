@@ -2,6 +2,7 @@
   import type { Snippet } from 'svelte';
   import { onMount } from 'svelte';
   import { portal } from '../lib/portal';
+  import { saatKembali } from '../lib/backbutton';
   let { anchor, onclose, children, width = 260 }: { anchor: HTMLElement; onclose: () => void; children: Snippet; width?: number } = $props();
   let pos = $state('');
   let asal = $state('top right');
@@ -21,12 +22,11 @@
       asal = 'bottom right';
     }
   }
+  $effect(() => saatKembali(() => onclose()));
   onMount(() => {
     hitung();
-    const tutup = (e: KeyboardEvent) => e.key === 'Escape' && onclose();
     window.addEventListener('resize', hitung);
-    window.addEventListener('keydown', tutup);
-    return () => { window.removeEventListener('resize', hitung); window.removeEventListener('keydown', tutup); };
+    return () => window.removeEventListener('resize', hitung);
   });
 </script>
 

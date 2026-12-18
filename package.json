@@ -1,7 +1,7 @@
 {
   "name": "bumdesa-digital",
   "private": true,
-  "version": "1.2.1",
+  "version": "1.2.2",
   "type": "module",
   "description": "BUM Desa Digital - pembukuan BUM Desa offline sesuai Kepmendesa PDTT 136/2022",
   "scripts": {
@@ -15,6 +15,7 @@
   "dependencies": {
     "@capacitor-community/sqlite": "8.1.1",
     "@capacitor/android": "8.4.3",
+    "@capacitor/app": "8.1.2",
     "@capacitor/core": "8.4.3",
     "@capacitor/filesystem": "8.1.6",
     "@capacitor/share": "8.0.3",

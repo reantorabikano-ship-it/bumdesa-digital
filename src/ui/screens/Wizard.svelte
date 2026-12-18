@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { saatKembali } from '../lib/backbutton';
   import DateInput from '../components/DateInput.svelte';
   import { app, mutate, persist, toast, autoBackup } from '../../lib/data/store.svelte';
   import UnitManager from '../components/UnitManager.svelte';
@@ -33,6 +34,7 @@
     step++;
     window.scrollTo(0, 0);
   }
+  $effect(() => { if (step > 0) return saatKembali(() => kembali()); });
   function kembali() {
     if (step === 5 && sudahJalan !== null) { sudahJalan = null; return; }
     step--;

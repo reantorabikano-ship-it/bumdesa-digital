@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { initTombolKembali } from './ui/lib/backbutton';
   import { app, load } from './lib/data/store.svelte';
   import { nav, go, type Tab } from './ui/nav.svelte';
   import { initTema } from './ui/lib/theme.svelte';
@@ -15,6 +16,7 @@
 
   onMount(() => {
     initTema();
+    initTombolKembali();
     load();
     // Saat kembali dari aplikasi lain, buang pilihan teks yang tersisa agar bilah Salin/Bagikan tidak muncul.
     const bersih = () => { if (document.visibilityState === 'visible') window.getSelection()?.removeAllRanges(); };

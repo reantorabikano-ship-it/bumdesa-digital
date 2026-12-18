@@ -2,9 +2,12 @@
   import type { Snippet } from 'svelte';
   import { onMount } from 'svelte';
   import { back } from '../nav.svelte';
+  import { saatKembali } from '../lib/backbutton';
   import Icon from './Icon.svelte';
   let { title, canBack = true, onback, right, large = false }: { title: string; canBack?: boolean; onback?: () => void; right?: Snippet; large?: boolean } = $props();
   let scrolled = $state(false);
+  // tombol kembali khusus (mis. langkah di dalam satu layar) juga dipakai tombol kembali HP
+  $effect(() => { if (canBack && onback) return saatKembali(() => onback()); });
   onMount(() => {
     const f = () => (scrolled = window.scrollY > (large ? 44 : 4));
     f();

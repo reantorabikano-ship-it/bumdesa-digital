@@ -1,5 +1,6 @@
 <script lang="ts">
   import { dialog } from '../lib/dialog.svelte';
+  import { saatKembali } from '../lib/backbutton';
   let nilai = $state('');
   let el = $state<HTMLInputElement>();
   $effect(() => {
@@ -8,6 +9,7 @@
   const d = $derived(dialog.buka);
   function ok() { d?.selesai(d.input ? nilai : true); }
   function batal() { d?.selesai(d?.input ? null : false); }
+  $effect(() => { if (d) return saatKembali(() => (d.info ? ok() : batal())); });
 </script>
 
 {#if d}
