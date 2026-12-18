@@ -2,11 +2,13 @@
   import { app, mutate, toast } from '../../lib/data/store.svelte';
   import { bukaBulan, bulanBelumDitutup, opnameBelumDiisi, tutupBulan, tutupBuku, aturanBerlaku, hitungBagiHasil } from '../../lib/engine/closing';
   import { netByAccount } from '../../lib/engine/ledger';
-  import { addMonths, endOfMonth, namaBulan, rupiah, today, ym } from '../../lib/engine/util';
+  import { addMonths, endOfMonth, namaBulan, rupiah, today, ym, tglIndo } from '../../lib/engine/util';
   import { uid } from '../../lib/engine/util';
   import TopBar from '../components/TopBar.svelte';
   import RpInput from '../components/RpInput.svelte';
   import { hashPin } from '../pin';
+  import { konfirmasi, tanya } from '../lib/dialog.svelte';
+  import Icon from '../components/Icon.svelte';
 
   const d = $derived(app.data);
   const bulanBerikut = $derived.by(() => {
@@ -56,18 +58,20 @@
       toast((e as Error).message);
     }
   }
-  function tutupTahun(y: number) {
-    if (!confirm(`Tutup buku tahun ${y}? Pendapatan dan beban akan dipindah ke saldo laba.`)) return;
+  async function tutupTahun(y: number) {
+    if (!(await konfirmasi({ judul: `Tutup buku ${y}?`, pesan: 'Pendapatan dan beban tahun ini dipindahkan ke saldo laba, lalu menjadi saldo awal tahun berikutnya.', ok: 'Tutup buku' }))) return;
     try {
       mutate((dd) => { tutupBuku(dd, y); }, ['Tutup buku', String(y)]);
       toast('Tutup buku ' + y + ' selesai');
     } catch (e) { toast((e as Error).message); }
   }
   async function buka(m: string) {
+    const pesan = `Jurnal otomatis bulan ${labelBulan(m)} dan sesudahnya akan dihapus, lalu dibuat ulang saat bulan ditutup kembali.`;
     if (d.pin) {
-      const p = prompt('Masukkan PIN untuk membuka kunci');
-      if (!p || (await hashPin(p)) !== d.pin) return toast('PIN salah');
-    } else if (!confirm(`Buka kunci mulai ${labelBulan(m)}? Jurnal otomatis bulan tersebut dan sesudahnya akan dihapus dan dibuat ulang saat ditutup kembali.`)) return;
+      const p = await tanya({ judul: 'Buka kunci periode', pesan: pesan + ' Masukkan PIN.', ok: 'Buka kunci', input: { sandi: true, angka: true } });
+      if (p === null) return;
+      if ((await hashPin(p)) !== d.pin) return toast('PIN salah');
+    } else if (!(await konfirmasi({ judul: 'Buka kunci periode?', pesan, ok: 'Buka kunci', bahaya: true }))) return;
     mutate((dd) => bukaBulan(dd, m), ['Buka kunci periode', m]);
     toast('Kunci dibuka mulai ' + labelBulan(m));
   }
@@ -75,57 +79,74 @@
 </script>
 
 <div class="page">
-  <TopBar title="Akhir periode" />
+  <TopBar title="Tutup bulan" large />
 
-  <div class="card">
-    <h2>Tutup bulan {labelBulan(bulanBerikut)}</h2>
-    {#if !bisaTutup}
-      <div class="notice">Bulan ini belum berakhir. Tutup bulan bisa dilakukan mulai {endOfMonth(bulanBerikut)}.</div>
-    {/if}
-    <p class="muted">Aplikasi akan membuat otomatis: penyusutan aset, harga pokok penjualan dari stok opname, penyisihan piutang tak tertagih{aturan && aturan.frekuensi !== 'tahunan' ? ', dan bagi hasil sesuai AD/ART' : ''}. Setelah itu transaksi bulan ini dikunci.</p>
-
-    {#if unitOpname.length}
-      <h3>Stok opname per {endOfMonth(bulanBerikut)}</h3>
-      <p class="muted small">Hitung barang yang tersisa, kalikan harga beli, lalu isi totalnya.</p>
-      {#each unitOpname as u (u.id)}
-        {#each akunStok(u.sifat) as [akun, lbl] (akun)}
-          <label class="field"><span>{u.nama} — {lbl} (di buku: {rupiah(buku(u.id, akun))})</span><RpInput bind:value={nilai[u.id + '|' + akun]} /></label>
-        {/each}
-      {/each}
-    {/if}
-
-    {#if aturan}
-      {@const per = aturan.frekuensi === 'bulanan' || (aturan.frekuensi === 'semester' && ['06', '12'].includes(bulanBerikut.slice(5))) || (aturan.frekuensi === 'tahunan' && bulanBerikut.endsWith('-12'))}
-      {#if per}
-        {@const from = aturan.frekuensi === 'bulanan' ? `${bulanBerikut}-01` : aturan.frekuensi === 'semester' ? `${bulanBerikut.slice(0, 4)}-${bulanBerikut.endsWith('06') ? '01' : '07'}-01` : `${bulanBerikut.slice(0, 4)}-01-01`}
-        {@const sim = hitungBagiHasil(d, from < d.mulaiPembukuan ? d.mulaiPembukuan : from, eom, aturan)}
-        <h3>Simulasi pembagian hasil usaha</h3>
-        <p class="muted small">Laba sebelum bagi hasil {rupiah(sim.laba)}; dasar pembagian {rupiah(sim.dasar)} (AD/ART {aturan.nomorDokumen}).</p>
-        <table class="rpt"><tbody>{#each sim.pos as p, i (i)}<tr><td>{p.nama} ({p.persen}%)</td><td class="num">{rupiah(p.jumlah)}</td></tr>{/each}</tbody></table>
-        <p class="muted small">Angka akhir dihitung ulang setelah penyesuaian bulan ini dibuat.</p>
-      {/if}
-    {/if}
-
-    {#if opnameBelumDiisi(d, bulanBerikut).length && !unitOpname.length}<div class="notice">Stok opname belum lengkap.</div>{/if}
-    <button class="block" disabled={!bisaTutup} onclick={tutup}>Tutup bulan {labelBulan(bulanBerikut)}</button>
+  <div class="section">
+    <div class="section-head">Bulan berikutnya untuk ditutup</div>
+    <div class="card">
+      <div class="t-title">{labelBulan(bulanBerikut)}</div>
+      <p class="t-sub muted" style="margin-top:6px;line-height:1.5">Aplikasi akan mencatat otomatis penyusutan aset, harga pokok penjualan dari stok opname, dan penyisihan piutang{aturan && aturan.frekuensi !== 'tahunan' ? ', serta bagi hasil sesuai AD/ART' : ''}. Setelah itu transaksi bulan ini dikunci.</p>
+      {#if !bisaTutup}<div class="note warn" style="margin-top:12px"><Icon name="calendar" size={18} /><span>Bulan ini belum berakhir. Tutup bulan bisa dilakukan mulai {tglIndo(endOfMonth(bulanBerikut))}.</span></div>{/if}
+    </div>
   </div>
 
+  {#if unitOpname.length}
+    <div class="section">
+      <div class="section-head">Stok opname per {tglIndo(eom)}</div>
+      <div class="group">
+        {#each unitOpname as u (u.id)}
+          {#each akunStok(u.sifat) as [akun, lbl] (akun)}
+            <div class="row field"><label for="op-{u.id}-{akun}" class="main" style="width:auto;max-width:none;flex:1;min-width:0"><div class="title wrap">{u.nama}</div><div class="sub wrap">{lbl} · tercatat {rupiah(buku(u.id, akun))}</div></label><div style="flex:none;width:132px;display:flex"><RpInput id="op-{u.id}-{akun}" bind:value={nilai[u.id + '|' + akun]} placeholder="Rp 0" /></div></div>
+          {/each}
+        {/each}
+      </div>
+      <div class="section-foot">Hitung barang yang tersisa, kalikan dengan harga beli, lalu isi totalnya.</div>
+    </div>
+  {/if}
+
+  {#if aturan}
+    {@const per = aturan.frekuensi === 'bulanan' || (aturan.frekuensi === 'semester' && ['06', '12'].includes(bulanBerikut.slice(5))) || (aturan.frekuensi === 'tahunan' && bulanBerikut.endsWith('-12'))}
+    {#if per}
+      {@const from = aturan.frekuensi === 'bulanan' ? `${bulanBerikut}-01` : aturan.frekuensi === 'semester' ? `${bulanBerikut.slice(0, 4)}-${bulanBerikut.endsWith('06') ? '01' : '07'}-01` : `${bulanBerikut.slice(0, 4)}-01-01`}
+      {@const sim = hitungBagiHasil(d, from < d.mulaiPembukuan ? d.mulaiPembukuan : from, eom, aturan)}
+      <div class="section">
+        <div class="section-head">Simulasi pembagian hasil usaha</div>
+        <div class="group">
+          <div class="row"><span class="main">Laba sebelum bagi hasil</span><span class="num">{rupiah(sim.laba)}</span></div>
+          <div class="row"><span class="main">Dasar pembagian</span><span class="num">{rupiah(sim.dasar)}</span></div>
+          {#each sim.pos as p, i (i)}<div class="row"><span class="main">{p.nama} <span class="muted">({p.persen}%)</span></span><span class="num">{rupiah(p.jumlah)}</span></div>{/each}
+        </div>
+        <div class="section-foot">Mengikuti {aturan.nomorDokumen || 'Aturan AD/ART'}. Angka akhir dihitung ulang setelah penyesuaian bulan ini dibuat.</div>
+      </div>
+    {/if}
+  {/if}
+
+  <button class="btn block" disabled={!bisaTutup} onclick={tutup}><Icon name="lock" size={19} />Tutup bulan {labelBulan(bulanBerikut)}</button>
+
   {#each tahunSiapTutup as y (y)}
-    <div class="card">
-      <h2>Tutup buku tahun {y}</h2>
-      <p class="muted">Semua bulan tahun {y} sudah ditutup. Tutup buku memindahkan laba/rugi ke saldo laba dan menjadi saldo awal tahun berikutnya.</p>
-      <button class="block" onclick={() => tutupTahun(y)}>Tutup buku {y}</button>
+    <div class="section mt">
+      <div class="section-head">Tutup buku tahunan</div>
+      <div class="card">
+        <div class="t-head">Tahun {y} siap ditutup</div>
+        <p class="t-sub muted" style="margin:6px 0 14px;line-height:1.5">Semua bulan sudah ditutup. Tutup buku memindahkan laba atau rugi ke saldo laba dan menjadi saldo awal tahun berikutnya.</p>
+        <button class="btn block" onclick={() => tutupTahun(y)}>Tutup buku {y}</button>
+      </div>
     </div>
   {/each}
 
   {#if d.bulanDitutup.length}
-    <div class="card">
-      <h3>Periode yang sudah ditutup</h3>
-      <ul class="list">
+    <div class="section mt">
+      <div class="section-head">Sudah ditutup</div>
+      <div class="group">
         {#each [...d.bulanDitutup].reverse().slice(0, 24) as m (m)}
-          <li><span class="grow">{labelBulan(m)} {d.tahunDitutup.includes(Number(m.slice(0, 4))) && m.endsWith('-12') ? '· tutup buku ✓' : ''}</span><button class="ghost" onclick={() => buka(m)}>Buka kunci</button></li>
+          <div class="row">
+            <Icon name="lock" size={17} class="faint" />
+            <span class="main">{labelBulan(m)}{#if d.tahunDitutup.includes(Number(m.slice(0, 4))) && m.endsWith('-12')}<span class="badge green" style="margin-left:8px">Tutup buku</span>{/if}</span>
+            <button class="link t-sub" onclick={() => buka(m)}>Buka kunci</button>
+          </div>
         {/each}
-      </ul>
+      </div>
+      <div class="section-foot">Buka kunci hanya bila perlu mengoreksi transaksi di bulan tersebut.</div>
     </div>
   {/if}
 </div>

@@ -3,7 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0f6b4f" />
+    <meta name="theme-color" content="#F2F2F7" />
+    <script>
+      (function () {
+        var t = localStorage.getItem("bd:tema") || "otomatis";
+        var g = t === "gelap" || (t === "otomatis" && matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.theme = g ? "dark" : "light";
+      })();
+    </script>
     <title>BUM Desa Digital</title>
     <link rel="icon" type="image/png" href="./icon.png" />
   </head>

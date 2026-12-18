@@ -9,6 +9,8 @@
   import { PUSAT } from '../../lib/engine/types';
   import { rupiah, today, uid } from '../../lib/engine/util';
   import RpInput from './RpInput.svelte';
+  import Select from './Select.svelte';
+  import Icon from './Icon.svelte';
 
   let { jenis, kategoriId = undefined, edit = undefined, onsaved }: { jenis: JenisTransaksi; kategoriId?: string; edit?: Transaksi; onsaved?: () => void } = $props();
 
@@ -73,6 +75,13 @@
     f.fotoNota = c.toDataURL('image/jpeg', 0.6);
   }
 
+  const kasOpts = d.tempatUang.filter((k) => k.aktif).map((k) => ({ v: k.id, l: k.nama }));
+  const unitOpts = unitsAktif.map((u) => ({ v: u.id, l: u.nama }));
+  const asetOpts = [{ v: '', l: 'Pilih aset' }, ...d.aset.filter((a) => !a.tanggalLepas || a.id === edit?.asetId).map((a) => ({ v: a.id, l: a.nama }))];
+  const jenisAsetOpts = Object.entries(AKUN_ASET).map(([k, v]) => ({ v: k, l: v.label }));
+  let fileEl = $state<HTMLInputElement>();
+  let sibuk = $state(false);
+
   function simpan() {
     try {
       if (!f.keterangan.trim()) f.keterangan = kat?.nama ?? LABEL_JENIS[jenis];
@@ -134,101 +143,115 @@
   }
 </script>
 
-<div class="card">
-  <div class="muted small">{LABEL_JENIS[jenis]}{kat ? ' · ' + kat.nama : ''}</div>
-  {#if kat && kat.akun !== 'PENDAPATAN_UNIT'}<div class="muted small">Akun: {kat.akun} {idx.get(kat.akun)?.name}</div>{/if}
+<div class="section">
+  <div class="card" style="padding:4px 16px 12px">
+    <RpInput big bind:value={f.nominal} />
+    <div class="t-foot muted center">{LABEL_JENIS[jenis]}{kat ? ' · ' + kat.nama : ''}</div>
+  </div>
+</div>
 
-  <label class="field" style="margin-top:10px"><span>Jumlah uang (Rp)</span><RpInput big bind:value={f.nominal} /></label>
-
-  <div class="grid-auto">
-    <label class="field"><span>Tanggal</span><input type="date" bind:value={f.tanggal} /></label>
-    {#if jenis !== 'pindah' && jenis !== 'jual_aset'}
-      <label class="field"><span>Unit usaha</span>
-        <select bind:value={f.unitId}>{#each unitsAktif as u (u.id)}<option value={u.id}>{u.nama}</option>{/each}</select>
-      </label>
+<div class="section">
+  <div class="group">
+    <div class="row field"><label for="tx-tgl">Tanggal</label><input id="tx-tgl" type="date" bind:value={f.tanggal} /></div>
+    {#if jenis !== 'pindah' && jenis !== 'jual_aset' && unitOpts.length > 1}
+      <div class="row field"><label for="tx-unit">Unit usaha</label><Select id="tx-unit" bind:value={f.unitId} options={unitOpts} /></div>
     {/if}
     {#if jenis === 'masuk' || jenis === 'keluar' || jenis === 'jual_aset' || jenis === 'pindah'}
-      <label class="field"><span>{jenis === 'pindah' ? 'Dari' : jenis === 'keluar' ? 'Dibayar dari' : 'Diterima di'}</span>
-        <select bind:value={f.kasId}>{#each d.tempatUang.filter((k) => k.aktif) as k (k.id)}<option value={k.id}>{k.nama}</option>{/each}</select>
-      </label>
+      <div class="row field"><label for="tx-kas">{jenis === 'pindah' ? 'Dari' : jenis === 'keluar' ? 'Dibayar dari' : 'Diterima di'}</label><Select id="tx-kas" bind:value={f.kasId as string} options={kasOpts} /></div>
     {/if}
     {#if jenis === 'pindah'}
-      <label class="field"><span>Ke</span>
-        <select bind:value={f.kasTujuanId}>{#each d.tempatUang.filter((k) => k.aktif) as k (k.id)}<option value={k.id}>{k.nama}</option>{/each}</select>
-      </label>
+      <div class="row field"><label for="tx-ke">Ke</label><Select id="tx-ke" bind:value={f.kasTujuanId as string} options={kasOpts} /></div>
     {/if}
-  </div>
-
-  {#if perluPihak}
-    <label class="field"><span>{kat?.khusus === 'pelunasan_piutang' || jenis === 'jual_tempo' ? 'Nama pelanggan' : kat?.khusus === 'angsuran' ? 'Pemberi pinjaman' : 'Nama pemasok'}</span>
-      <input bind:value={f.pihak} list="daftar-pihak" />
-      <datalist id="daftar-pihak">{#each [...new Set(daftarPihak.map((x) => x.pihak))] as p (p)}<option value={p}></option>{/each}</datalist>
-    </label>
-    {#if daftarPihak.length}
-      <div class="muted small" style="margin:-6px 0 10px">
-        Tagihan terbuka: {#each daftarPihak.slice(0, 6) as t (t.nomor + t.pihak)}<button class="chip" style="margin:2px;border:0" onclick={() => { f.pihak = t.pihak; f.nominal = t.sisa; }}>{t.pihak} {rupiah(t.sisa)}</button>{/each}
+    {#if perluPihak}
+      <div class="row field"><label for="tx-pihak">{kat?.khusus === 'pelunasan_piutang' || jenis === 'jual_tempo' ? 'Pelanggan' : kat?.khusus === 'angsuran' ? 'Pemberi pinjaman' : 'Pemasok'}</label>
+        <input id="tx-pihak" bind:value={f.pihak} list="daftar-pihak" placeholder="Nama" />
+        <datalist id="daftar-pihak">{#each [...new Set(daftarPihak.map((x) => x.pihak))] as p (p)}<option value={p}></option>{/each}</datalist>
       </div>
     {/if}
-  {/if}
-  {#if jenis === 'jual_tempo' || jenis === 'beli_tempo'}
-    <label class="field"><span>Jatuh tempo</span><input type="date" bind:value={f.jatuhTempo} /></label>
-  {/if}
-  {#if jenis === 'beli_tempo'}
-    <label class="field"><span>Yang dibeli</span>
-      <select bind:value={pilihBeliTempo}>{#each pilihanBeliTempo as o (o.v)}<option value={o.v}>{o.l}</option>{/each}</select>
-    </label>
-  {/if}
-  {#if kat?.khusus === 'angsuran'}
-    <label class="field"><span>Bagian bunga dari jumlah di atas</span><RpInput bind:value={f.bunga} /></label>
-    <div class="muted small">Pokok pinjaman: {rupiah(f.nominal - f.bunga)}</div>
-  {/if}
+    {#if jenis === 'jual_tempo' || jenis === 'beli_tempo'}
+      <div class="row field"><label for="tx-jt">Jatuh tempo</label><input id="tx-jt" type="date" bind:value={f.jatuhTempo} /></div>
+    {/if}
+    {#if jenis === 'beli_tempo'}
+      <div class="row field"><label for="tx-beli">Yang dibeli</label><Select id="tx-beli" bind:value={pilihBeliTempo} options={pilihanBeliTempo.map((o) => ({ v: o.v, l: o.l }))} /></div>
+    {/if}
+    {#if kat?.khusus === 'angsuran'}
+      <div class="row field"><label for="tx-bunga">Bagian bunga</label><RpInput id="tx-bunga" bind:value={f.bunga} /></div>
+    {/if}
+    {#if jenis === 'jual_aset'}
+      <div class="row field"><label for="tx-aset">Aset</label><Select id="tx-aset" bind:value={f.asetId} options={asetOpts} /></div>
+    {/if}
+    <div class="row field"><label for="tx-ket">Keterangan</label><input id="tx-ket" bind:value={f.keterangan} placeholder={kat?.nama ?? 'Opsional'} /></div>
+  </div>
+  {#if kat?.khusus === 'angsuran'}<div class="section-foot">Pokok pinjaman: {rupiah(f.nominal - f.bunga)}</div>{/if}
+  {#if jenis === 'jual_aset'}<div class="section-foot">Isi jumlah uang dengan harga jual, atau 0 bila aset rusak atau hilang. Untung atau rugi dihitung otomatis.</div>{/if}
+</div>
 
-  {#if (kat?.khusus === 'beli_aset' || (jenis === 'beli_tempo' && pilihBeliTempo === 'aset')) && !edit?.asetId}
-    <div class="grid-auto">
-      <label class="field"><span>Nama aset</span><input bind:value={asetBaru.nama} placeholder="Contoh: Motor roda tiga" /></label>
-      <label class="field"><span>Jenis aset</span>
-        <select bind:value={asetBaru.jenis} onchange={() => (asetBaru.masaTahun = AKUN_ASET[asetBaru.jenis].masaTahun)}>
-          {#each Object.entries(AKUN_ASET) as [k, v] (k)}<option value={k}>{v.label}</option>{/each}
-        </select>
-      </label>
-      {#if asetBaru.jenis !== 'tanah'}<label class="field"><span>Masa manfaat (tahun)</span><input type="number" min="1" bind:value={asetBaru.masaTahun} /></label>{/if}
+{#if daftarPihak.length}
+  <div class="section">
+    <div class="section-head">Tagihan yang belum lunas</div>
+    <div class="group">
+      {#each daftarPihak.slice(0, 6) as t (t.nomor + t.pihak)}
+        <button class="row tap" onclick={() => { f.pihak = t.pihak; f.nominal = t.sisa; }}>
+          <div class="main"><div class="title">{t.pihak}</div><div class="sub">{t.nomor}</div></div>
+          <span class="num">{rupiah(t.sisa)}</span>
+          {#if f.pihak === t.pihak}<Icon name="check" size={18} class="accent" />{/if}
+        </button>
+      {/each}
     </div>
-    <div class="muted small">Penyusutan dihitung otomatis setiap tutup bulan (garis lurus, mulai bulan berikutnya).</div>
-  {/if}
+    <div class="section-foot">Ketuk untuk mengisi nama dan jumlah otomatis.</div>
+  </div>
+{/if}
 
-  {#if jenis === 'jual_aset'}
-    <label class="field"><span>Aset yang dijual / dilepas</span>
-      <select bind:value={f.asetId}><option value="">— pilih —</option>{#each d.aset.filter((a) => !a.tanggalLepas || a.id === edit?.asetId) as a (a.id)}<option value={a.id}>{a.nama} ({rupiah(a.harga)})</option>{/each}</select>
-    </label>
-    <div class="muted small">Isi "Jumlah uang" dengan harga jual (0 bila aset dihapus karena rusak). Untung/rugi dihitung otomatis.</div>
-  {/if}
+{#if (kat?.khusus === 'beli_aset' || (jenis === 'beli_tempo' && pilihBeliTempo === 'aset')) && !edit?.asetId}
+  <div class="section">
+    <div class="section-head">Aset baru</div>
+    <div class="group">
+      <div class="row field"><label for="as-nama">Nama aset</label><input id="as-nama" bind:value={asetBaru.nama} placeholder="Motor roda tiga" /></div>
+      <div class="row field"><label for="as-jenis">Jenis</label><Select id="as-jenis" bind:value={asetBaru.jenis} options={jenisAsetOpts} onchange={() => (asetBaru.masaTahun = AKUN_ASET[asetBaru.jenis].masaTahun)} /></div>
+      {#if asetBaru.jenis !== 'tanah'}<div class="row field"><label for="as-masa">Masa manfaat</label><input id="as-masa" type="number" min="1" bind:value={asetBaru.masaTahun} /><span class="muted">tahun</span></div>{/if}
+    </div>
+    <div class="section-foot">Penyusutan dihitung otomatis setiap tutup bulan (garis lurus, mulai bulan berikutnya).</div>
+  </div>
+{/if}
 
-  {#if modeBarang}
-    <h3 style="margin-top:12px">Barang</h3>
+{#if modeBarang}
+  <div class="section">
+    <div class="section-head">Barang</div>
     {#each items as it, i (i)}
       {@const b = d.barang.find((x) => x.id === it.barangId)}
-      <div class="grid-auto card" style="padding:10px">
-        <label class="field"><span>Barang</span>
-          <select bind:value={it.barangId} onchange={() => { const bb = d.barang.find((x) => x.id === it.barangId); if (bb && jual) it.harga = bb.hargaJual; }}>
-            {#each barangUnit as bb (bb.id)}<option value={bb.id}>{bb.nama} (stok {stok.get(bb.id)?.qty ?? 0} {bb.satuan})</option>{/each}
-          </select>
-        </label>
-        <label class="field"><span>Jumlah ({b?.satuan})</span><input type="number" min="0" step="any" bind:value={it.qty} /></label>
-        <label class="field"><span>Harga {jual ? 'jual' : 'beli'} per {b?.satuan}</span><RpInput bind:value={it.harga} /></label>
-        <div class="muted small">{jual ? 'Harga pokok rata-rata: ' + rupiah(avgCost(stok.get(it.barangId))) : ''}</div>
-        <button class="ghost" onclick={() => items.splice(i, 1)}>Hapus baris</button>
+      <div class="group" style="margin-bottom:10px">
+        <div class="row field"><label for="br-{i}">Barang</label>
+          <Select id="br-{i}" bind:value={it.barangId} options={barangUnit.map((bb) => ({ v: bb.id, l: `${bb.nama} · stok ${stok.get(bb.id)?.qty ?? 0}` }))} onchange={() => { const bb = d.barang.find((x) => x.id === it.barangId); if (bb && jual) it.harga = bb.hargaJual; }} />
+        </div>
+        <div class="row field"><label for="bq-{i}">Jumlah</label><input id="bq-{i}" type="number" min="0" step="any" bind:value={it.qty} /><span class="muted">{b?.satuan}</span></div>
+        <div class="row field"><label for="bh-{i}">Harga {jual ? 'jual' : 'beli'}</label><RpInput id="bh-{i}" bind:value={it.harga} /></div>
+        {#if jual}<div class="row"><span class="main t-foot muted">Harga pokok rata-rata</span><span class="t-foot muted num">{rupiah(avgCost(stok.get(it.barangId)))}</span></div>{/if}
+        <button class="row tap danger center-text" onclick={() => items.splice(i, 1)}>Hapus barang ini</button>
       </div>
     {/each}
     {#if barangUnit.length}
-      <button class="sec block" onclick={() => items.push({ barangId: barangUnit[0].id, qty: 1, harga: jual ? barangUnit[0].hargaJual : 0 })}>+ Tambah barang</button>
+      <button class="btn tinted block" onclick={() => items.push({ barangId: barangUnit[0].id, qty: 1, harga: jual ? barangUnit[0].hargaJual : 0 })}><Icon name="plus" size={20} />Tambah barang</button>
     {:else}
-      <div class="notice">Belum ada daftar barang untuk unit ini. Tambahkan di Lainnya → Daftar Barang.</div>
+      <div class="note warn"><Icon name="info" size={18} /><span>Belum ada daftar barang untuk unit ini. Tambahkan di Lainnya › Daftar barang.</span></div>
     {/if}
-  {/if}
+  </div>
+{/if}
 
-  <label class="field" style="margin-top:12px"><span>Keterangan</span><input bind:value={f.keterangan} placeholder={kat?.nama ?? 'Keterangan singkat'} /></label>
-  <label class="field"><span>Foto nota / kuitansi (opsional)</span><input type="file" accept="image/*" capture="environment" onchange={ambilFoto} /></label>
-  {#if f.fotoNota}<img src={f.fotoNota} alt="Nota" style="max-width:160px;border-radius:8px" />{/if}
-
-  <button class="block" style="margin-top:12px" onclick={simpan}>{edit ? 'Simpan perubahan' : 'Simpan'}</button>
+<div class="section">
+  <div class="group">
+    <button class="row tap" onclick={() => fileEl?.click()}>
+      <Icon name="camera" size={22} class="accent" />
+      <span class="main">{f.fotoNota ? 'Ganti foto nota' : 'Tambahkan foto nota'}</span>
+      {#if f.fotoNota}<img src={f.fotoNota} alt="Nota" class="thumb" />{/if}
+    </button>
+    {#if f.fotoNota}<button class="row tap danger" onclick={() => (f.fotoNota = '')}><Icon name="trash-2" size={20} /><span class="main">Hapus foto</span></button>{/if}
+  </div>
+  <input bind:this={fileEl} type="file" accept="image/*" capture="environment" onchange={ambilFoto} hidden />
+  {#if kat && kat.akun !== 'PENDAPATAN_UNIT'}<div class="section-foot">Dicatat ke akun {kat.akun} {idx.get(kat.akun)?.name}.</div>{/if}
 </div>
+
+<button class="btn block" disabled={sibuk || !f.nominal && jenis !== 'jual_aset'} onclick={simpan}>{edit ? 'Simpan perubahan' : 'Simpan'}</button>
+
+<style>
+  .thumb { width: 36px; height: 36px; object-fit: cover; border-radius: 6px; }
+</style>

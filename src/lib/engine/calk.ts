@@ -30,7 +30,7 @@ export function calk(data: AppData, from: ISODate, to: ISODate, scope: Scope): S
     {
       judul: 'B. Informasi Umum dan Dasar Penyusunan',
       paragraf: [
-        `${p.nama} berkedudukan di ${[p.alamat, p.desa && 'Desa ' + p.desa, p.kecamatan && 'Kecamatan ' + p.kecamatan, p.kabupaten && 'Kabupaten ' + p.kabupaten].filter(Boolean).join(', ')}${p.nomorPerdes ? ', didirikan berdasarkan ' + p.nomorPerdes : ''}. Pengurus: Direktur ${p.direktur || '-'}, Bendahara ${p.bendahara || '-'}${p.pengawas ? ', Pengawas ' + p.pengawas : ''}.`,
+        `${p.nama} berkedudukan di ${[p.alamat, p.desa && (/^(desa|kelurahan)\s/i.test(p.desa) ? p.desa : 'Desa ' + p.desa), p.kecamatan && (/^kec(\.|amatan)?\s/i.test(p.kecamatan) ? p.kecamatan : 'Kecamatan ' + p.kecamatan), p.kabupaten && (/^(kab\.?|kabupaten|kota)\s/i.test(p.kabupaten) ? p.kabupaten.replace(/^kab\.?\s+/i, 'Kabupaten ') : 'Kabupaten ' + p.kabupaten)].filter(Boolean).join(', ')}${p.nomorPerdes ? ', didirikan berdasarkan ' + p.nomorPerdes : ''}. Pengurus: Direktur ${p.direktur || '-'}, Bendahara ${p.bendahara || '-'}${p.pengawas ? ', Pengawas ' + p.pengawas : ''}.`,
         `Unit usaha: ${units.map((u) => u.nama).join(', ')}. ${scope === 'gabungan' ? 'Laporan ini merupakan laporan gabungan Kantor Pusat dan seluruh unit usaha; akun Rekening Koran (RK) antar unit dieliminasi.' : 'Laporan ini untuk ' + unitName(data, scope) + '.'}`,
         'Laporan keuangan disusun dengan basis akrual dan konsep biaya historis, dalam mata uang Rupiah. Laporan arus kas disusun dengan metode langsung.',
       ],

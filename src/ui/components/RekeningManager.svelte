@@ -1,42 +1,95 @@
 <script lang="ts">
   import { app, mutate, toast } from '../../lib/data/store.svelte';
-  import { tambahRekening } from '../../lib/engine/setup';
+  import { alasanTidakBisaHapusKas, hapusKas, tambahRekening, ubahKas } from '../../lib/engine/setup';
   import { PUSAT } from '../../lib/engine/types';
   import { unitName } from '../../lib/engine/ledger';
+  import { beritahu, konfirmasi } from '../lib/dialog.svelte';
+  import Icon from './Icon.svelte';
+  import IconBox from './IconBox.svelte';
+  import Modal from './Modal.svelte';
+  import Select from './Select.svelte';
+  import Switch from './Switch.svelte';
 
-  let nama = $state('');
-  let no = $state('');
-  let jenis = $state<'bank' | 'tunai' | 'kecil'>('bank');
-  let unitId = $state(PUSAT);
+  const LABEL = { bank: 'Rekening bank', tunai: 'Kas tunai', kecil: 'Kas kecil' } as const;
+  let baru = $state<{ nama: string; no: string; jenis: 'bank' | 'tunai' | 'kecil'; unitId: string } | null>(null);
+  let ubah = $state<{ id: string; nama: string; no: string; aktif: boolean; jenis: string } | null>(null);
+  const unitOpts = $derived(app.data.unit.filter((u) => u.aktif).map((u) => ({ v: u.id, l: u.nama })));
 
   function tambah() {
-    if (!nama.trim()) return toast('Isi nama bank / kas');
-    mutate((d) => { tambahRekening(d, { nama: nama.trim(), noRekening: no.trim() || undefined, jenis, unitId }); }, ['Tambah tempat uang', nama]);
-    nama = ''; no = '';
+    if (!baru) return;
+    const b = baru;
+    if (!b.nama.trim()) return toast(b.jenis === 'bank' ? 'Isi nama bank' : 'Isi nama kas');
+    mutate((d) => { tambahRekening(d, { nama: b.nama.trim(), noRekening: b.no.trim() || undefined, jenis: b.jenis, unitId: b.unitId }); }, ['Tambah tempat uang', b.nama]);
+    toast(`${b.nama.trim()} ditambahkan`);
+    baru = null;
+  }
+  function simpanUbah() {
+    if (!ubah) return;
+    const u = ubah;
+    if (!u.nama.trim()) return toast('Nama tidak boleh kosong');
+    if (!u.aktif && u.id === 'kas-tunai') return toast('Kas utama tidak bisa dinonaktifkan');
+    mutate((d) => { ubahKas(d, u.id, u.nama, u.no); const k = d.tempatUang.find((x) => x.id === u.id); if (k) k.aktif = u.aktif; }, ['Ubah tempat uang', u.nama]);
+    ubah = null;
+  }
+  async function hapus() {
+    if (!ubah) return;
+    const u = ubah;
+    const alasan = alasanTidakBisaHapusKas(app.data, u.id);
+    if (alasan) {
+      await beritahu('Tidak bisa dihapus', alasan + (u.id === 'kas-tunai' ? '' : ' Nonaktifkan saja agar tidak muncul lagi saat mencatat. Saldo dan riwayatnya tetap tercatat di laporan.'));
+      return;
+    }
+    if (!(await konfirmasi({ judul: `Hapus "${u.nama}"?`, pesan: 'Kas ini belum pernah dipakai, jadi aman untuk dihapus.', ok: 'Hapus', bahaya: true }))) return;
+    mutate((d) => hapusKas(d, u.id), ['Hapus tempat uang', u.nama]);
+    toast('Dihapus');
+    ubah = null;
   }
 </script>
 
-<p class="muted">Kas Tunai Kantor Pusat sudah ada. Tambahkan rekening bank (bank apa saja, berapa saja) atau kas terpisah untuk unit tertentu. Opsional.</p>
-<ul class="list card">
-  {#each app.data.tempatUang as k (k.id)}
-    <li>
-      <span style="font-size:1.4rem">{k.jenis === 'bank' ? '🏦' : '💵'}</span>
-      <div class="grow"><div class="title">{k.nama}</div><div class="muted small">{k.akun} · {unitName(app.data, k.unitId)}{k.noRekening ? ' · ' + k.noRekening : ''}</div></div>
-    </li>
-  {/each}
-</ul>
-<div class="card">
-  <div class="seg">
-    <button class:on={jenis === 'bank'} onclick={() => (jenis = 'bank')}>Rekening bank</button>
-    <button class:on={jenis === 'tunai'} onclick={() => (jenis = 'tunai')}>Kas tunai unit</button>
-    <button class:on={jenis === 'kecil'} onclick={() => (jenis = 'kecil')}>Kas kecil</button>
+<div class="section">
+  <div class="section-head">Tempat uang</div>
+  <div class="group ic">
+    {#each app.data.tempatUang as k (k.id)}
+      <button class="row tap" class:disabled={!k.aktif} onclick={() => (ubah = { id: k.id, nama: k.nama, no: k.noRekening ?? '', aktif: k.aktif, jenis: k.jenis })}>
+        <IconBox name={k.jenis === 'bank' ? 'landmark' : 'wallet'} tone={k.jenis === 'bank' ? 'blue' : 'teal'} />
+        <div class="main"><div class="title">{k.nama}</div><div class="sub">{LABEL[k.jenis]}{k.noRekening ? ' · ' + k.noRekening : ''}{app.data.unit.length > 1 ? ' · ' + unitName(app.data, k.unitId) : ''}{k.aktif ? '' : ' · Nonaktif'}</div></div>
+        <Icon name="chevron-right" size={18} class="chev" />
+      </button>
+    {/each}
+    <button class="row tap accent" onclick={() => (baru = { nama: '', no: '', jenis: 'bank', unitId: PUSAT })}><Icon name="circle-plus" size={22} /><span class="main" style="margin-left:4px">Tambah rekening atau kas</span></button>
   </div>
-  <label class="field"><span>{jenis === 'bank' ? 'Nama bank' : 'Nama kas'}</span><input bind:value={nama} placeholder={jenis === 'bank' ? 'Contoh: BRI, BNI, BSI, Bank Jateng' : 'Contoh: Kas Toko'} /></label>
-  {#if jenis === 'bank'}<label class="field"><span>Nomor rekening (opsional)</span><input bind:value={no} inputmode="numeric" /></label>{/if}
-  <label class="field"><span>Dipegang oleh</span>
-    <select bind:value={unitId}>
-      {#each app.data.unit.filter((u) => u.aktif) as u (u.id)}<option value={u.id}>{u.nama}</option>{/each}
-    </select>
-  </label>
-  <button class="block" onclick={tambah}>+ Tambah</button>
+  <div class="section-foot">Kas Tunai Kantor Pusat sudah tersedia. Tambahkan rekening bank apa saja, atau kas terpisah untuk unit tertentu. Semuanya opsional.</div>
 </div>
+
+{#if baru}
+  <Modal title="Tempat uang baru" onclose={() => (baru = null)}>
+    {#snippet aksi()}<button class="nav-btn" style="font-weight:600" onclick={tambah}>Tambah</button>{/snippet}
+    <div class="section">
+      <div class="seg" style="margin-bottom:14px">
+        <button class:on={baru.jenis === 'bank'} onclick={() => baru && (baru.jenis = 'bank')}>Rekening bank</button>
+        <button class:on={baru.jenis === 'tunai'} onclick={() => baru && (baru.jenis = 'tunai')}>Kas tunai</button>
+        <button class:on={baru.jenis === 'kecil'} onclick={() => baru && (baru.jenis = 'kecil')}>Kas kecil</button>
+      </div>
+      <div class="group">
+        <div class="row field"><label for="k-nama">{baru.jenis === 'bank' ? 'Nama bank' : 'Nama kas'}</label><input id="k-nama" bind:value={baru.nama} placeholder={baru.jenis === 'bank' ? 'BRI, BNI, BSI, Bank Jateng' : 'Kas Toko'} /></div>
+        {#if baru.jenis === 'bank'}<div class="row field"><label for="k-no">No. rekening</label><input id="k-no" bind:value={baru.no} inputmode="numeric" placeholder="Opsional" /></div>{/if}
+        {#if unitOpts.length > 1}<div class="row field"><label for="k-unit">Dipegang oleh</label><Select id="k-unit" bind:value={baru.unitId} options={unitOpts} /></div>{/if}
+      </div>
+    </div>
+    <button class="btn block" onclick={tambah}>Tambah</button>
+  </Modal>
+{/if}
+
+{#if ubah}
+  <Modal title="Ubah tempat uang" onclose={() => (ubah = null)}>
+    {#snippet aksi()}<button class="nav-btn" style="font-weight:600" onclick={simpanUbah}>Simpan</button>{/snippet}
+    <div class="section">
+      <div class="group">
+        <div class="row field"><label for="ku-nama">Nama</label><input id="ku-nama" bind:value={ubah.nama} /></div>
+        {#if ubah.jenis === 'bank'}<div class="row field"><label for="ku-no">No. rekening</label><input id="ku-no" bind:value={ubah.no} inputmode="numeric" placeholder="Opsional" /></div>{/if}
+        {#if ubah.id !== 'kas-tunai'}<div class="row"><span class="main">Aktif</span><Switch bind:checked={ubah.aktif} label="Aktif" /></div>{/if}
+      </div>
+    </div>
+    {#if ubah.id !== 'kas-tunai'}<div class="section"><div class="group"><button class="row tap danger center-text" onclick={hapus}>Hapus</button></div></div>{/if}
+  </Modal>
+{/if}

@@ -80,7 +80,7 @@ export function simpanTransaksi(tx: Partial<Transaksi> & Pick<Transaksi, 'jenis'
   const d = app.data;
   if (terkunci(d, tx.tanggal)) throw new Error('Periode ' + tx.tanggal + ' sudah ditutup. Buka kunci di menu Akhir Periode bila perlu koreksi.');
   if (tx.tanggal < d.mulaiPembukuan) throw new Error('Tanggal sebelum mulai pembukuan (' + d.mulaiPembukuan + ').');
-  if (!tx.nominal || tx.nominal <= 0) throw new Error('Nominal harus lebih dari 0.');
+  if (tx.jenis === 'jual_aset' ? (tx.nominal ?? 0) < 0 : !tx.nominal || tx.nominal <= 0) throw new Error('Jumlah uang harus lebih dari 0.');
   mutate((dd) => {
     if (tx.id) {
       const i = dd.transaksi.findIndex((t) => t.id === tx.id);

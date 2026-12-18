@@ -4,22 +4,26 @@
   import { tglIndo } from '../../lib/engine/util';
   import TopBar from '../components/TopBar.svelte';
   import { onMount } from 'svelte';
+  import { konfirmasi } from '../lib/dialog.svelte';
+  import Icon from '../components/Icon.svelte';
 
   let internal = $state<string[]>([]);
+  let sibuk = $state(false);
   onMount(async () => (internal = await daftarCadanganInternal()));
 
   async function bagikan() {
+    sibuk = true;
     try {
       await simpanDanBagikan(namaCadangan(), exportJSON(), 'application/json');
       app.data.cadanganTerakhir = new Date().toISOString();
       persist();
-    } catch (e) { toast('Gagal: ' + (e as Error).message); }
+    } catch (e) { toast('Gagal: ' + (e as Error).message); } finally { sibuk = false; }
   }
   async function pulihkanDari(text: string) {
     try {
       const d = parseBackup(text);
       const ringkas = `${d.profil.nama}: ${d.transaksi.length} transaksi, terakhir ${tglIndo([...d.transaksi].sort((a, b) => b.tanggal.localeCompare(a.tanggal))[0]?.tanggal ?? '')}`;
-      if (!confirm('Pulihkan data ini? Data di HP sekarang akan DIGANTI.\n\n' + ringkas)) return;
+      if (!(await konfirmasi({ judul: 'Pulihkan data ini?', pesan: ringkas + '. Data di HP sekarang akan diganti. Aplikasi membuat cadangan otomatis lebih dulu.', ok: 'Pulihkan', bahaya: true }))) return;
       await autoBackup(true);
       app.data = d;
       persist();
@@ -33,22 +37,34 @@
 </script>
 
 <div class="page">
-  <TopBar title="Cadangan & pulihkan" />
-  <div class="card">
-    <h3>Buat cadangan</h3>
-    <p class="muted">Simpan satu file <b>.bumdesa</b> berisi seluruh data, lalu kirim ke WhatsApp, email, Bluetooth, atau flashdisk. Lakukan minimal seminggu sekali.</p>
-    <p class="small">Cadangan terakhir: {app.data.cadanganTerakhir ? tglIndo(app.data.cadanganTerakhir.slice(0, 10)) : 'belum pernah'}</p>
-    <button class="block" onclick={bagikan}>📤 Buat & bagikan cadangan</button>
+  <TopBar title="Cadangan" large />
+
+  <div class="section">
+    <div class="card center" style="padding:24px 16px">
+      <Icon name="archive" size={40} stroke={1.5} class="accent" />
+      <div class="t-head" style="margin-top:10px">{app.data.cadanganTerakhir ? 'Cadangan terakhir ' + tglIndo(app.data.cadanganTerakhir.slice(0, 10)) : 'Belum pernah membuat cadangan'}</div>
+      <p class="t-foot muted" style="margin:6px auto 16px;max-width:420px;line-height:1.5">Semua data hanya tersimpan di HP ini. Simpan satu file .bumdesa ke WhatsApp, email, Google Drive, atau flashdisk, minimal seminggu sekali.</p>
+      <button class="btn block" onclick={bagikan} disabled={sibuk}><Icon name="share" size={20} />{sibuk ? 'Menyiapkan…' : 'Buat & bagikan cadangan'}</button>
+    </div>
   </div>
-  <div class="card">
-    <h3>Pulihkan / pindah HP</h3>
-    <p class="muted">Pilih file .bumdesa dari HP ini. Sebelum menimpa, aplikasi membuat cadangan otomatis data saat ini.</p>
-    <button class="sec block" onclick={dariFile}>📥 Pilih file cadangan</button>
+
+  <div class="section">
+    <div class="section-head">Pulihkan atau pindah HP</div>
+    <div class="group">
+      <button class="row tap accent" onclick={dariFile}><Icon name="download" size={21} /><span class="main">Pilih file cadangan (.bumdesa)</span></button>
+    </div>
+    <div class="section-foot">Untuk pindah HP: buat cadangan di HP lama, kirim filenya, pasang aplikasi di HP baru, lalu pulihkan di sini.</div>
   </div>
+
   {#if internal.length}
-    <div class="card">
-      <h3>Cadangan otomatis di HP</h3>
-      <ul class="list">{#each internal as n (n)}<li><span class="grow small">{n}</span><button class="ghost" onclick={async () => pulihkanDari(await bacaCadanganInternal(n))}>Pulihkan</button></li>{/each}</ul>
+    <div class="section">
+      <div class="section-head">Cadangan otomatis di HP ini</div>
+      <div class="group">
+        {#each internal as n (n)}
+          <div class="row"><Icon name="history" size={19} class="faint" /><span class="main t-sub ellipsis">{n.replace(/\.bumdesa$/, '')}</span><button class="link t-sub" onclick={async () => pulihkanDari(await bacaCadanganInternal(n))}>Pulihkan</button></div>
+        {/each}
+      </div>
+      <div class="section-foot">Aplikasi menyimpan 4 cadangan otomatis terakhir. Cadangan ini ikut hilang bila aplikasi dihapus.</div>
     </div>
   {/if}
 </div>

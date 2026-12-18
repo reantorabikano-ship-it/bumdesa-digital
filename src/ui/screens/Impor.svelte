@@ -7,6 +7,7 @@
   import { rupiah, tglIndo, today } from '../../lib/engine/util';
   import TopBar from '../components/TopBar.svelte';
   import { back } from '../nav.svelte';
+  import Icon from '../components/Icon.svelte';
 
   let hasil = $state<BarisImpor[] | null>(null);
   let namaFile = $state('');
@@ -75,37 +76,63 @@
       back();
     } catch (e) { toast('Gagal impor: ' + (e as Error).message); }
   }
+  let sibukT = $state(false);
   const kat = (id?: string) => app.data.kategori.find((k) => k.id === id)?.nama ?? '';
 </script>
 
 <div class="page">
-  <TopBar title="Impor dari Excel" />
-  <div class="card">
-    <h3>1. Unduh template</h3>
-    <p class="muted">Template sudah berisi daftar kategori, unit, dan kas milik BUM Desa ini. Cocok untuk memindahkan catatan lama dari buku kas atau Excel. Bekerja tanpa internet.</p>
-    <button class="sec block" onclick={unduhTemplate}>📄 Unduh template Excel</button>
-  </div>
-  <div class="card">
-    <h3>2. Pilih file yang sudah diisi</h3>
-    <button class="block" onclick={pilih} disabled={sibuk}>{sibuk ? 'Membaca…' : '📥 Pilih file .xlsx'}</button>
-    <p class="muted small">Penjualan barang per item, pembelian aset, dan angsuran pinjaman dicatat lewat menu Catat agar rinciannya lengkap.</p>
-  </div>
-  {#if hasil}
-    <div class="card">
-      <h3>3. Periksa hasil: {namaFile}</h3>
-      <p><b>{ok.length}</b> baris siap ({rupiah(ok.reduce((s, h) => s + (h.tx?.nominal ?? 0), 0))}){#if salah.length}, <b style="color:var(--merah)">{salah.length}</b> baris bermasalah dan akan dilewati{/if}.</p>
-      {#if salah.length}
-        <div class="notice err"><ul class="small" style="margin:0;padding-left:18px">{#each salah.slice(0, 30) as s (s.baris)}<li>Baris {s.baris}: {s.error}</li>{/each}{#if salah.length > 30}<li>…dan {salah.length - 30} lainnya</li>{/if}</ul></div>
-      {/if}
-      {#if ok.length}
-        <ul class="list">
-          {#each ok.slice(0, 50) as h (h.baris)}
-            <li><div class="grow"><div class="title">{h.tx!.keterangan}</div><div class="muted small">{tglIndo(h.tx!.tanggal)} · {kat(h.tx!.kategoriId)}</div></div><b style="color:{h.tx!.jenis === 'masuk' ? 'var(--hijau)' : 'var(--merah)'}">{h.tx!.jenis === 'masuk' ? '+' : '−'}{rupiah(h.tx!.nominal ?? 0)}</b></li>
-          {/each}
-        </ul>
-        {#if ok.length > 50}<p class="muted small">…dan {ok.length - 50} transaksi lainnya</p>{/if}
-        <button class="block" onclick={simpan}>✅ Simpan {ok.length} transaksi</button>
-      {/if}
+  <TopBar title="Impor dari Excel" large />
+  <p class="t-sub muted" style="margin:-4px 4px 20px;line-height:1.5">Pindahkan catatan lama dari buku kas atau Excel sekaligus. Semua diproses di HP, tanpa internet.</p>
+
+  <div class="section">
+    <div class="section-head">Langkah 1</div>
+    <div class="group">
+      <button class="row tap" onclick={async () => { sibukT = true; try { await unduhTemplate(); } finally { sibukT = false; } }} disabled={sibukT}>
+        <Icon name="file-spreadsheet" size={22} class="accent" />
+        <div class="main"><div class="title accent">{sibukT ? 'Menyiapkan…' : 'Unduh template Excel'}</div><div class="sub wrap">Berisi daftar kategori, unit, dan kas milik BUM Desa ini</div></div>
+      </button>
     </div>
+  </div>
+
+  <div class="section">
+    <div class="section-head">Langkah 2</div>
+    <div class="group">
+      <button class="row tap" onclick={pilih} disabled={sibuk}>
+        <Icon name="download" size={22} class="accent" />
+        <div class="main"><div class="title accent">{sibuk ? 'Membaca file…' : 'Pilih file yang sudah diisi'}</div><div class="sub">Format .xlsx</div></div>
+      </button>
+    </div>
+    <div class="section-foot">Penjualan per barang, pembelian aset, dan angsuran pinjaman sebaiknya dicatat lewat menu Catat agar rinciannya lengkap.</div>
+  </div>
+
+  {#if hasil}
+    <div class="section">
+      <div class="section-head">Langkah 3 · Periksa {namaFile}</div>
+      <div class="card">
+        <div class="hstack"><Icon name="circle-check" size={22} class="pos" /><span class="t-head">{ok.length} transaksi siap</span><span class="spacer"></span><span class="num muted">{rupiah(ok.reduce((s, h) => s + (h.tx?.nominal ?? 0), 0))}</span></div>
+        {#if salah.length}<div class="hstack" style="margin-top:8px"><Icon name="triangle-alert" size={22} class="neg" /><span class="t-sub">{salah.length} baris bermasalah akan dilewati</span></div>{/if}
+      </div>
+    </div>
+    {#if salah.length}
+      <div class="section">
+        <div class="section-head">Baris bermasalah</div>
+        <div class="group">
+          {#each salah.slice(0, 30) as s (s.baris)}<div class="row"><span class="badge red">Baris {s.baris}</span><span class="main t-sub wrap">{s.error}</span></div>{/each}
+        </div>
+        {#if salah.length > 30}<div class="section-foot">Dan {salah.length - 30} baris lainnya.</div>{/if}
+      </div>
+    {/if}
+    {#if ok.length}
+      <div class="section">
+        <div class="section-head">Pratinjau</div>
+        <div class="group">
+          {#each ok.slice(0, 50) as h (h.baris)}
+            <div class="row"><div class="main"><div class="title">{h.tx!.keterangan}</div><div class="sub">{tglIndo(h.tx!.tanggal)} · {kat(h.tx!.kategoriId)}</div></div><b class="num" class:pos={h.tx!.jenis === 'masuk'}>{h.tx!.jenis === 'masuk' ? '+' : '−'}{rupiah(h.tx!.nominal ?? 0)}</b></div>
+          {/each}
+        </div>
+        {#if ok.length > 50}<div class="section-foot">Dan {ok.length - 50} transaksi lainnya.</div>{/if}
+      </div>
+      <button class="btn block" onclick={simpan}>Simpan {ok.length} transaksi</button>
+    {/if}
   {/if}
 </div>

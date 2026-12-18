@@ -1,7 +1,7 @@
 {
   "name": "bumdesa-digital",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "description": "BUM Desa Digital - pembukuan BUM Desa offline sesuai Kepmendesa PDTT 136/2022",
   "scripts": {
@@ -18,6 +18,9 @@
     "@capacitor/core": "8.4.3",
     "@capacitor/filesystem": "8.1.6",
     "@capacitor/share": "8.0.3",
+    "@capacitor/status-bar": "8.0.4",
+    "@fontsource-variable/inter": "5.3.2",
+    "@lucide/svelte": "1.94.0",
     "pdfmake": "0.3.16",
     "read-excel-file": "9.3.29",
     "write-excel-file": "4.1.18"

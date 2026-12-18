@@ -72,3 +72,117 @@ export function simpanAturan(data: AppData, aturan: AturanADART): AturanADART {
   else data.aturan.push(aturan);
   return aturan;
 }
+
+/* ---------- Hapus / ubah data master (dengan pengaman) ---------- */
+
+/** Alasan sebuah unit tidak boleh dihapus; kosong = boleh. */
+export function alasanTidakBisaHapusUnit(data: AppData, id: string): string {
+  if (id === PUSAT) return 'Kantor Pusat tidak bisa dihapus.';
+  const n = data.transaksi.filter((t) => t.unitId === id || t.lines.some((l) => l.unitId === id)).length;
+  if (n) return `Unit ini sudah dipakai di ${n} transaksi.`;
+  if (data.aset.some((a) => a.unitId === id)) return 'Unit ini memiliki aset tetap.';
+  if (data.barang.some((b) => b.unitId === id)) return 'Unit ini memiliki daftar barang.';
+  const kas = data.tempatUang.filter((k) => k.unitId === id);
+  if (kas.length) return `Unit ini memegang kas "${kas[0].nama}". Hapus kas tersebut lebih dulu.`;
+  return '';
+}
+
+function akunDipakai(data: AppData, code: string): boolean {
+  return data.transaksi.some((t) => t.lines.some((l) => l.akun === code)) || data.kategori.some((k) => k.akun === code) || data.unit.some((u) => u.akunPendapatan === code || u.akunRK === code);
+}
+function buangAkunKustom(data: AppData, code?: string) {
+  if (!code) return;
+  if (akunDipakai(data, code)) return;
+  data.akunKustom = data.akunKustom.filter((a) => a.code !== code);
+}
+
+export function hapusUnit(data: AppData, id: string) {
+  const alasan = alasanTidakBisaHapusUnit(data, id);
+  if (alasan) throw new Error(alasan);
+  const u = data.unit.find((x) => x.id === id);
+  if (!u) return;
+  data.unit = data.unit.filter((x) => x.id !== id);
+  data.stokOpname = data.stokOpname.filter((s) => s.unitId !== id);
+  buangAkunKustom(data, u.akunRK);
+  if (u.katalog === 'custom') buangAkunKustom(data, u.akunPendapatan);
+}
+
+export function ubahNamaUnit(data: AppData, id: string, nama: string) {
+  const u = data.unit.find((x) => x.id === id);
+  if (!u || !nama.trim()) return;
+  u.nama = nama.trim();
+  const rk = data.akunKustom.find((a) => a.code === u.akunRK);
+  if (rk) rk.name = 'RK Unit ' + u.nama;
+  if (u.katalog === 'custom') {
+    const p = data.akunKustom.find((a) => a.code === u.akunPendapatan);
+    if (p) p.name = 'Pendapatan ' + u.nama;
+  }
+}
+
+export function alasanTidakBisaHapusKas(data: AppData, id: string): string {
+  const k = data.tempatUang.find((x) => x.id === id);
+  if (!k) return '';
+  if (id === 'kas-tunai') return 'Kas Tunai Kantor Pusat adalah kas utama dan tidak bisa dihapus.';
+  const n = data.transaksi.filter((t) => t.lines.some((l) => l.akun === k.akun)).length;
+  if (n) return `Kas ini sudah dipakai di ${n} transaksi.`;
+  return '';
+}
+
+export function hapusKas(data: AppData, id: string) {
+  const alasan = alasanTidakBisaHapusKas(data, id);
+  if (alasan) throw new Error(alasan);
+  const k = data.tempatUang.find((x) => x.id === id);
+  if (!k) return;
+  data.tempatUang = data.tempatUang.filter((x) => x.id !== id);
+  buangAkunKustom(data, k.akun);
+}
+
+export function ubahKas(data: AppData, id: string, nama: string, noRekening?: string) {
+  const k = data.tempatUang.find((x) => x.id === id);
+  if (!k || !nama.trim()) return;
+  k.nama = nama.trim();
+  k.noRekening = noRekening?.trim() || undefined;
+  const a = data.akunKustom.find((x) => x.code === k.akun);
+  if (a) a.name = k.jenis === 'bank' ? 'Kas di Bank ' + k.nama : k.nama;
+}
+
+export function alasanTidakBisaHapusKategori(data: AppData, id: string): string {
+  const k = data.kategori.find((x) => x.id === id);
+  if (!k) return '';
+  if (k.bawaan) return 'Kategori bawaan tidak bisa dihapus, tetapi bisa disembunyikan.';
+  const n = data.transaksi.filter((t) => t.kategoriId === id).length;
+  if (n) return `Kategori ini sudah dipakai di ${n} transaksi. Sembunyikan saja agar tidak muncul lagi.`;
+  return '';
+}
+
+export function hapusKategori(data: AppData, id: string) {
+  const alasan = alasanTidakBisaHapusKategori(data, id);
+  if (alasan) throw new Error(alasan);
+  data.kategori = data.kategori.filter((x) => x.id !== id);
+}
+
+export function alasanTidakBisaHapusBarang(data: AppData, id: string): string {
+  const n = data.transaksi.filter((t) => t.items?.some((i) => i.barangId === id)).length;
+  if (n) return `Barang ini sudah dipakai di ${n} transaksi. Arsipkan saja.`;
+  const b = data.barang.find((x) => x.id === id);
+  if (b && b.qtyAwal) return 'Barang ini punya stok awal. Arsipkan saja.';
+  return '';
+}
+
+export function hapusBarang(data: AppData, id: string) {
+  const alasan = alasanTidakBisaHapusBarang(data, id);
+  if (alasan) throw new Error(alasan);
+  data.barang = data.barang.filter((x) => x.id !== id);
+}
+
+export function alasanTidakBisaHapusAturan(data: AppData, id: string): string {
+  const berlaku = (tgl: string) => [...data.aturan].filter((a) => a.berlakuMulai <= tgl).sort((a, b) => b.berlakuMulai.localeCompare(a.berlakuMulai))[0]?.id;
+  if (data.transaksi.some((t) => t.jenis === 'bagi_hasil' && !t.batal && berlaku(t.tanggal) === id)) return 'Aturan ini sudah dipakai untuk bagi hasil yang tercatat. Buka kunci periodenya dulu bila ingin menghapus.';
+  return '';
+}
+
+export function hapusAturan(data: AppData, id: string) {
+  const alasan = alasanTidakBisaHapusAturan(data, id);
+  if (alasan) throw new Error(alasan);
+  data.aturan = data.aturan.filter((a) => a.id !== id);
+}
