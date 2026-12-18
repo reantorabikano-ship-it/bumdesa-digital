@@ -12,6 +12,12 @@ const config: CapacitorConfig = {
     SystemBars: {
       insetsHandling: 'css',
     },
+    // Plugin StatusBar bawaannya menumpuk WebView di bawah bilah status (overlay),
+    // padahal di Android < 15 tinggi bilah status tidak dilaporkan ke CSS. Matikan
+    // overlay agar konten selalu dimulai di bawah bilah jam.
+    StatusBar: {
+      overlaysWebView: false,
+    },
     CapacitorSQLite: {
       androidIsEncryption: false,
     },

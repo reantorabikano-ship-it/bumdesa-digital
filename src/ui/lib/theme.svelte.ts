@@ -19,6 +19,7 @@ function terapkan() {
   const bg = gelap ? '#000000' : '#F2F2F7';
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg);
   if (Capacitor.isNativePlatform()) {
+    StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {});
     StatusBar.setStyle({ style: gelap ? Style.Dark : Style.Light }).catch(() => {});
     StatusBar.setBackgroundColor({ color: bg }).catch(() => {});
   }
