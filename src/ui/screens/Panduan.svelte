@@ -1,6 +1,9 @@
 <script lang="ts">
   import TopBar from '../components/TopBar.svelte';
   import Icon from '../components/Icon.svelte';
+  import IconBox from '../components/IconBox.svelte';
+  import { go } from '../nav.svelte';
+  import { mulaiTur } from '../lib/tour.svelte';
 
   const bab: { judul: string; isi: string[] }[] = [
     {
@@ -11,6 +14,15 @@
         'Nomor bukti dibuat otomatis: BKM untuk kas masuk dan BKK untuk kas keluar. Kuitansi PDF bisa dibuat dari detail transaksi.',
         'Penjualan atau pembelian yang dibayar belakangan dicatat di Catat › Lainnya › Penjualan tempo atau Pembelian tempo. Saat dibayar, pakai kategori "Terima pelunasan piutang" atau "Bayar utang ke pemasok".',
         'Uang yang dipindah dari kas tunai ke bank, atau sebaliknya, dicatat di Catat › Lainnya › Pindah kas. Jangan dicatat sebagai uang masuk atau keluar.',
+      ],
+    },
+    {
+      judul: 'Memindahkan catatan lama dari Excel',
+      isi: [
+        'Buka Lainnya › Impor dari Excel, lalu unduh template. Template berisi sheet Buku Kas, Saldo Awal, Piutang & Utang, Aset Tetap, serta Barang & Stok.',
+        'Salin-tempel dari buku kas lama ke sheet Buku Kas: Tanggal, Uraian, Penerimaan, Pengeluaran. Kategori boleh dikosongkan karena aplikasi menebaknya dari uraian.',
+        'Transaksi sebelum tanggal mulai pembukuan tidak perlu dimasukkan satu per satu. Cukup isi posisinya di sheet Saldo Awal.',
+        'Saat impor, aplikasi menampilkan ringkasan dan baris yang perlu diperbaiki. Data baru disimpan setelah Anda menekan Simpan.',
       ],
     },
     {
@@ -72,6 +84,15 @@
 
 <div class="page">
   <TopBar title="Panduan" large />
+  <div class="section">
+    <div class="group ic">
+      <button class="row tap" onclick={() => { go('beranda'); setTimeout(mulaiTur, 400); }}>
+        <IconBox name="sparkles" tone="indigo" />
+        <div class="main"><div class="title">Tur singkat aplikasi</div><div class="sub">Kenali bagian-bagian penting dalam 1 menit</div></div>
+        <Icon name="chevron-right" size={18} class="chev" />
+      </button>
+    </div>
+  </div>
   <div class="group">
     {#each bab as b, i (b.judul)}
       <div class="row-wrap">

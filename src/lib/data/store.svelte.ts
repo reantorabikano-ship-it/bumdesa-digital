@@ -1,3 +1,4 @@
+import { terapkanTemplate, type HasilTemplate } from '../engine/imporTemplate';
 import { repostAll } from '../engine/posting';
 import { dataKosong, DATA_VERSION } from '../engine/setup';
 import { buatTx } from '../engine/transaksi';
@@ -103,6 +104,12 @@ export function imporTransaksi(list: (Partial<Transaksi> & Pick<Transaksi, 'jeni
   mutate((dd) => {
     for (const tx of [...list].sort((a, b) => a.tanggal.localeCompare(b.tanggal))) dd.transaksi.push(buatTx(dd, tx));
   }, ['Impor Excel', `${list.length} transaksi, total ${rp(list.reduce((s, t) => s + (t.nominal ?? 0), 0))}`]);
+}
+
+/** Impor template multi-sheet (barang, saldo awal, transaksi). Gagal satu, gagal semua. */
+export function imporTemplate(h: HasilTemplate) {
+  const total = h.transaksi.reduce((s, t) => s + (t.tx.nominal ?? 0), 0);
+  mutate((dd) => terapkanTemplate(dd, h), ['Impor Excel', `${h.transaksi.length} transaksi (${rp(total)})${h.saldoAwal ? ', saldo awal' : ''}${h.barang.length ? `, ${h.barang.length} barang` : ''}`]);
 }
 
 export function batalkanTransaksi(id: string, alasan: string) {

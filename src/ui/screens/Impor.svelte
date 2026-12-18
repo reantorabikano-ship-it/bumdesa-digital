@@ -1,55 +1,40 @@
 <script lang="ts">
   import readXlsxFile from 'read-excel-file/browser';
-  import writeXlsxFile from 'write-excel-file/browser';
-  import { app, imporTransaksi, toast } from '../../lib/data/store.svelte';
+  import { app, imporTemplate, toast } from '../../lib/data/store.svelte';
   import { pilihFile, simpanDanBagikan } from '../../lib/data/files';
-  import { bacaBarisImpor, KHUSUS_BOLEH, KOLOM_IMPOR, type BarisImpor } from '../../lib/engine/impor';
-  import { rupiah, tglIndo, today } from '../../lib/engine/util';
+  import { bacaTemplate, type HasilTemplate } from '../../lib/engine/imporTemplate';
+  import { ringkasSaldoAwal } from '../../lib/engine/saldoAwal';
+  import { buatTemplateImpor } from '../../lib/export/templateImpor';
+  import { rupiah, tglIndo } from '../../lib/engine/util';
+  import { konfirmasi } from '../lib/dialog.svelte';
   import TopBar from '../components/TopBar.svelte';
-  import { back } from '../nav.svelte';
   import Icon from '../components/Icon.svelte';
+  import IconBox from '../components/IconBox.svelte';
+  import { back } from '../nav.svelte';
 
-  let hasil = $state<BarisImpor[] | null>(null);
+  let hasil = $state<HasilTemplate | null>(null);
   let namaFile = $state('');
   let sibuk = $state(false);
+  let sibukT = $state(false);
+  let lihatSemua = $state(false);
 
-  const ok = $derived(hasil?.filter((h) => h.tx) ?? []);
-  const salah = $derived(hasil?.filter((h) => h.error) ?? []);
+  const tx = $derived(hasil?.transaksi ?? []);
+  const masuk = $derived(tx.filter((t) => t.tx.jenis === 'masuk').reduce((s, t) => s + t.tx.nominal, 0));
+  const keluar = $derived(tx.filter((t) => t.tx.jenis === 'keluar').reduce((s, t) => s + t.tx.nominal, 0));
+  const ditebak = $derived(tx.filter((t) => t.tebak));
+  const sa = $derived(hasil?.saldoAwal ? ringkasSaldoAwal(hasil.saldoAwal) : null);
+  const adaIsi = $derived(!!hasil && (tx.length > 0 || !!hasil.saldoAwal || hasil.barang.length > 0));
+  const sudahAdaSA = $derived(app.data.transaksi.some((t) => t.jenis === 'saldo_awal' && !t.batal));
+  const kat = (id?: string) => app.data.kategori.find((k) => k.id === id)?.nama ?? '';
 
   async function unduhTemplate() {
-    const d = app.data;
-    const b = (v: string) => ({ value: v, fontWeight: 'bold' as const });
-    const kas = d.tempatUang.find((k) => k.aktif)?.nama ?? 'Kas Tunai';
-    const unit = d.unit.find((u) => u.aktif)?.nama ?? 'Kantor Pusat';
-    const km = d.kategori.find((k) => k.aktif && k.arah === 'masuk' && !k.khusus)?.nama ?? '';
-    const kk = d.kategori.find((k) => k.aktif && k.arah === 'keluar' && !k.khusus)?.nama ?? '';
-    const contoh = [
-      [today(), 'Masuk', km, unit, kas, 150000, 'Contoh: penjualan harian', ''],
-      [today(), 'Keluar', kk, unit, kas, 50000, 'Contoh: beli ATK', ''],
-    ];
-    const transaksi = [KOLOM_IMPOR.map(b), ...contoh.map((r) => r.map((v) => (typeof v === 'number' ? { value: v, type: Number } : { value: v })))];
-    const daftar = (judul: string, isi: string[]) => [[b(judul)], ...isi.map((v) => [{ value: v }]), []];
-    const petunjuk = [
-      [b('Petunjuk pengisian')],
-      [{ value: 'Isi sheet TRANSAKSI mulai baris 2. Hapus baris contoh sebelum impor.' }],
-      [{ value: 'Tanggal: format tanggal Excel, atau teks yyyy-mm-dd / dd/mm/yyyy.' }],
-      [{ value: 'Jenis: Masuk atau Keluar. Nominal: angka tanpa titik/Rp.' }],
-      [{ value: 'Unit dan Kas boleh kosong (memakai unit pertama dan kas tunai).' }],
-      [{ value: 'Pihak wajib untuk pelunasan piutang dan bayar utang.' }],
-      [],
-      ...daftar('Kategori uang masuk', d.kategori.filter((k) => k.aktif && k.arah === 'masuk' && KHUSUS_BOLEH.includes(k.khusus)).map((k) => k.nama)),
-      ...daftar('Kategori uang keluar', d.kategori.filter((k) => k.aktif && k.arah === 'keluar' && KHUSUS_BOLEH.includes(k.khusus)).map((k) => k.nama)),
-      ...daftar('Unit usaha', d.unit.filter((u) => u.aktif).map((u) => u.nama)),
-      ...daftar('Kas / rekening', d.tempatUang.filter((k) => k.aktif).map((k) => k.nama)),
-    ];
+    sibukT = true;
     try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const blob = await (writeXlsxFile as any)([
-        { sheet: 'TRANSAKSI', data: transaksi, columns: [{ width: 14 }, { width: 10 }, { width: 30 }, { width: 20 }, { width: 20 }, { width: 14 }, { width: 40 }, { width: 20 }] },
-        { sheet: 'PETUNJUK', data: petunjuk, columns: [{ width: 70 }] },
-      ]).toBlob();
-      await simpanDanBagikan('Template-Impor-BUMDesa.xlsx', blob, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    } catch (e) { toast('Gagal membuat template: ' + (e as Error).message); }
+      const blob = await buatTemplateImpor($state.snapshot(app.data) as never);
+      await simpanDanBagikan('Template-Impor-BUM-Desa.xlsx', blob, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    } catch (e) {
+      toast('Gagal membuat template: ' + (e as Error).message);
+    } finally { sibukT = false; }
   }
 
   async function pilih() {
@@ -58,81 +43,109 @@
     sibuk = true;
     try {
       const sheets = await readXlsxFile(f);
-      const sh = sheets.find((s) => s.sheet.trim().toUpperCase() === 'TRANSAKSI') ?? sheets[0];
-      if (!sh) throw new Error('File kosong');
-      hasil = bacaBarisImpor(app.data, sh.data);
+      hasil = bacaTemplate(app.data, sheets as never);
       namaFile = f.name;
-      if (!hasil.length) toast('Tidak ada baris transaksi di file');
+      lihatSemua = false;
+      if (!adaIsi && !hasil.masalah.length) toast('File ini belum berisi data');
     } catch (e) {
       hasil = null;
       toast('Gagal membaca file: ' + (e as Error).message);
     } finally { sibuk = false; }
   }
 
-  function simpan() {
+  async function simpan() {
+    if (!hasil) return;
+    if (hasil.saldoAwal && sudahAdaSA && !(await konfirmasi({ judul: 'Ganti saldo awal?', pesan: 'Saldo awal yang sudah ada di aplikasi akan diganti dengan isi file ini.', ok: 'Ganti' }))) return;
     try {
-      imporTransaksi(ok.map((h) => h.tx!));
-      toast(`${ok.length} transaksi berhasil diimpor`);
+      imporTemplate($state.snapshot(hasil) as HasilTemplate);
+      const bag = [tx.length && `${tx.length} transaksi`, hasil.saldoAwal && 'saldo awal', hasil.barang.length && `${hasil.barang.length} barang`].filter(Boolean).join(', ');
+      toast(`Berhasil diimpor: ${bag}`);
       back();
-    } catch (e) { toast('Gagal impor: ' + (e as Error).message); }
+    } catch (e) {
+      toast('Gagal impor: ' + (e as Error).message);
+    }
   }
-  let sibukT = $state(false);
-  const kat = (id?: string) => app.data.kategori.find((k) => k.id === id)?.nama ?? '';
 </script>
 
 <div class="page">
   <TopBar title="Impor dari Excel" large />
-  <p class="t-sub muted" style="margin:-4px 4px 20px;line-height:1.5">Pindahkan catatan lama dari buku kas atau Excel sekaligus. Semua diproses di HP, tanpa internet.</p>
+  <p class="t-sub muted" style="margin:-4px 4px 22px;line-height:1.5">Pindahkan pembukuan lama sekaligus. Isi template di Excel dengan salin-tempel dari buku kas lama, lalu impor di sini.</p>
 
   <div class="section">
-    <div class="section-head">Langkah 1</div>
-    <div class="group">
-      <button class="row tap" onclick={async () => { sibukT = true; try { await unduhTemplate(); } finally { sibukT = false; } }} disabled={sibukT}>
-        <Icon name="file-spreadsheet" size={22} class="accent" />
-        <div class="main"><div class="title accent">{sibukT ? 'Menyiapkan…' : 'Unduh template Excel'}</div><div class="sub wrap">Berisi daftar kategori, unit, dan kas milik BUM Desa ini</div></div>
+    <div class="section-head">1 · Unduh template</div>
+    <div class="group ic">
+      <button class="row tap" onclick={unduhTemplate} disabled={sibukT}>
+        <IconBox name="file-spreadsheet" tone="green" />
+        <div class="main"><div class="title">{sibukT ? 'Menyiapkan…' : 'Template Excel BUM Desa'}</div><div class="sub wrap">Buku Kas, Saldo Awal, Piutang & Utang, Aset Tetap, Barang & Stok</div></div>
+        <Icon name="share-2" size={18} class="chev" />
       </button>
     </div>
+    <div class="section-foot">Pilihan kategori, unit, dan kas di template sudah sesuai data BUM Desa ini. Isi sheet yang diperlukan saja.</div>
   </div>
 
   <div class="section">
-    <div class="section-head">Langkah 2</div>
-    <div class="group">
+    <div class="section-head">2 · Impor file yang sudah diisi</div>
+    <div class="group ic">
       <button class="row tap" onclick={pilih} disabled={sibuk}>
-        <Icon name="download" size={22} class="accent" />
-        <div class="main"><div class="title accent">{sibuk ? 'Membaca file…' : 'Pilih file yang sudah diisi'}</div><div class="sub">Format .xlsx</div></div>
+        <IconBox name="download" tone="blue" />
+        <div class="main"><div class="title">{sibuk ? 'Membaca file…' : namaFile ? 'Pilih file lain' : 'Pilih file .xlsx'}</div>{#if namaFile}<div class="sub">{namaFile}</div>{/if}</div>
+        <Icon name="chevron-right" size={18} class="chev" />
       </button>
     </div>
-    <div class="section-foot">Penjualan per barang, pembelian aset, dan angsuran pinjaman sebaiknya dicatat lewat menu Catat agar rinciannya lengkap.</div>
   </div>
 
   {#if hasil}
     <div class="section">
-      <div class="section-head">Langkah 3 · Periksa {namaFile}</div>
-      <div class="card">
-        <div class="hstack"><Icon name="circle-check" size={22} class="pos" /><span class="t-head">{ok.length} transaksi siap</span><span class="spacer"></span><span class="num muted">{rupiah(ok.reduce((s, h) => s + (h.tx?.nominal ?? 0), 0))}</span></div>
-        {#if salah.length}<div class="hstack" style="margin-top:8px"><Icon name="triangle-alert" size={22} class="neg" /><span class="t-sub">{salah.length} baris bermasalah akan dilewati</span></div>{/if}
+      <div class="section-head">3 · Periksa sebelum disimpan</div>
+      <div class="group ic">
+        {#if tx.length}
+          <div class="row"><IconBox name="book-open" tone="green" /><div class="main"><div class="title">{tx.length} transaksi</div><div class="sub wrap">Masuk {rupiah(masuk)} · Keluar {rupiah(keluar)}</div></div></div>
+        {/if}
+        {#if hasil.saldoAwal && sa}
+          <div class="row"><IconBox name="scale" tone="blue" /><div class="main"><div class="title">Saldo awal</div><div class="sub wrap">Aset {rupiah(sa.aset)} · Kewajiban {rupiah(sa.kewajiban)} · Saldo laba {rupiah(sa.saldoLabaPenyeimbang)}</div></div></div>
+          {#if hasil.saldoAwal.piutang.length || hasil.saldoAwal.utang.length}
+            <div class="row"><IconBox name="handshake" tone="orange" /><div class="main"><div class="title">{hasil.saldoAwal.piutang.length} piutang · {hasil.saldoAwal.utang.length} utang</div><div class="sub">Bagian dari saldo awal</div></div></div>
+          {/if}
+          {#if hasil.saldoAwal.aset.length}
+            <div class="row"><IconBox name="building-2" tone="indigo" /><div class="main"><div class="title">{hasil.saldoAwal.aset.length} aset tetap</div><div class="sub">Nilai buku {rupiah(hasil.saldoAwal.aset.reduce((s, a) => s + a.harga - a.akumulasi, 0))}</div></div></div>
+          {/if}
+        {/if}
+        {#if hasil.barang.length}
+          <div class="row"><IconBox name="package" tone="yellow" /><div class="main"><div class="title">{hasil.barang.length} barang</div><div class="sub">Didaftarkan ke unit masing-masing</div></div></div>
+        {/if}
+        {#if !adaIsi}
+          <div class="row"><IconBox name="circle-help" tone="gray" /><div class="main"><div class="title">Belum ada data yang bisa diimpor</div></div></div>
+        {/if}
       </div>
+      {#if hasil.saldoAwal && sudahAdaSA}<div class="section-foot">Saldo awal yang sudah ada akan diganti.</div>{/if}
     </div>
-    {#if salah.length}
+
+    {#if hasil.masalah.length}
       <div class="section">
-        <div class="section-head">Baris bermasalah</div>
+        <div class="section-head" style="color:var(--red)">{hasil.masalah.length} baris perlu diperbaiki</div>
         <div class="group">
-          {#each salah.slice(0, 30) as s (s.baris)}<div class="row"><span class="badge red">Baris {s.baris}</span><span class="main t-sub wrap">{s.error}</span></div>{/each}
-        </div>
-        {#if salah.length > 30}<div class="section-foot">Dan {salah.length - 30} baris lainnya.</div>{/if}
-      </div>
-    {/if}
-    {#if ok.length}
-      <div class="section">
-        <div class="section-head">Pratinjau</div>
-        <div class="group">
-          {#each ok.slice(0, 50) as h (h.baris)}
-            <div class="row"><div class="main"><div class="title">{h.tx!.keterangan}</div><div class="sub">{tglIndo(h.tx!.tanggal)} · {kat(h.tx!.kategoriId)}</div></div><b class="num" class:pos={h.tx!.jenis === 'masuk'}>{h.tx!.jenis === 'masuk' ? '+' : '−'}{rupiah(h.tx!.nominal ?? 0)}</b></div>
+          {#each hasil.masalah.slice(0, lihatSemua ? undefined : 20) as m, i (i)}
+            <div class="row"><div class="main"><div class="sub">{m.sheet} · baris {m.baris}</div><div class="title wrap" style="font-size:15px">{m.pesan}</div></div></div>
           {/each}
         </div>
-        {#if ok.length > 50}<div class="section-foot">Dan {ok.length - 50} transaksi lainnya.</div>{/if}
+        <div class="section-foot">Baris ini dilewati. Perbaiki di Excel lalu impor ulang, atau simpan yang sudah benar sekarang.{#if hasil.masalah.length > 20 && !lihatSemua} <button class="link" onclick={() => (lihatSemua = true)}>Tampilkan semua</button>{/if}</div>
       </div>
-      <button class="btn block" onclick={simpan}>Simpan {ok.length} transaksi</button>
+    {/if}
+
+    {#if ditebak.length}
+      <div class="section">
+        <div class="section-head">Kategori ditebak dari uraian · {ditebak.length}</div>
+        <div class="group">
+          {#each ditebak.slice(0, 30) as t (t.baris)}
+            <div class="row"><div class="main"><div class="title">{t.tx.keterangan}</div><div class="sub">{tglIndo(t.tx.tanggal)} · baris {t.baris}</div></div><span class="badge">{kat(t.tx.kategoriId)}</span></div>
+          {/each}
+        </div>
+        <div class="section-foot">{ditebak.length > 30 ? `Dan ${ditebak.length - 30} lainnya. ` : ''}Bila ada yang keliru, isi kolom Kategori di Excel lalu impor ulang, atau ubah transaksinya setelah impor.</div>
+      </div>
+    {/if}
+
+    {#if adaIsi}
+      <button class="btn block" onclick={simpan}>Simpan ke aplikasi</button>
     {/if}
   {/if}
 </div>

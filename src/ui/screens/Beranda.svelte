@@ -59,7 +59,7 @@
   <div class="cols-2">
     <div>
       <div class="section">
-        <div class="card">
+        <div class="card" data-tour="saldo">
           <div class="stat-label">Saldo kas & bank</div>
           <div class="stat-value" class:neg={total < 0}>{rp(total)}</div>
           {#if kas.length > 1}
@@ -67,7 +67,7 @@
               {#each kas as k (k.id)}<div class="kas-row"><span class="muted ellipsis">{k.nama}</span><span class="num" class:neg={k.saldo < 0}>{rp(k.saldo)}</span></div>{/each}
             </div>
           {/if}
-          <div class="btn-row" style="margin-top:16px">
+          <div class="btn-row" style="margin-top:16px" data-tour="catat-cepat">
             <button class="btn tinted in" onclick={() => catat('masuk')}><Icon name="arrow-down-left" size={20} stroke={2.2} />Uang masuk</button>
             <button class="btn tinted out" onclick={() => catat('keluar')}><Icon name="arrow-up-right" size={20} stroke={2.2} />Uang keluar</button>
           </div>
@@ -75,7 +75,7 @@
       </div>
 
       {#if pengingat.length}
-        <div class="section">
+        <div class="section" data-tour="perhatian">
           <div class="section-head">Perlu perhatian</div>
           <div class="group ic">
             {#each pengingat as p, i (i)}

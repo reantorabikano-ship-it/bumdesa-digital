@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { initTombolKembali } from './ui/lib/backbutton';
+  import Tour from './ui/components/Tour.svelte';
+  import { tur, mulaiTur, turPernahSelesai } from './ui/lib/tour.svelte';
   import { app, load } from './lib/data/store.svelte';
   import { nav, go, type Tab } from './ui/nav.svelte';
   import { initTema } from './ui/lib/theme.svelte';
@@ -22,6 +24,15 @@
     const bersih = () => { if (document.visibilityState === 'visible') window.getSelection()?.removeAllRanges(); };
     document.addEventListener('visibilitychange', bersih);
     return () => document.removeEventListener('visibilitychange', bersih);
+  });
+
+  // tur panduan otomatis sekali, setelah pengaturan awal selesai
+  let turDijadwalkan = false;
+  $effect(() => {
+    if (app.loaded && app.unlocked && app.data.siap && !turDijadwalkan && !turPernahSelesai()) {
+      turDijadwalkan = true;
+      setTimeout(() => { if (nav.tab === 'beranda' && !nav.stack.length) mulaiTur(); }, 700);
+    }
   });
 
   const tabs: { id: Tab; label: string; ico: string }[] = [
@@ -46,7 +57,7 @@
         <div><div class="t-head">BUM Desa Digital</div><div class="t-cap muted ellipsis">{app.data.profil.nama}</div></div>
       </div>
       {#each tabs as t (t.id)}
-        <button class="tab" class:on={nav.tab === t.id} onclick={() => go(t.id)} aria-current={nav.tab === t.id ? 'page' : undefined}>
+        <button class="tab" data-tour="tab-{t.id}" class:on={nav.tab === t.id} onclick={() => go(t.id)} aria-current={nav.tab === t.id ? 'page' : undefined}>
           <Icon name={t.ico} size={24} stroke={nav.tab === t.id ? 2.1 : 1.7} />
           <span>{t.label}</span>
         </button>
@@ -70,6 +81,7 @@
   </div>
 {/if}
 
+{#if tur.aktif && app.data.siap && app.unlocked}<Tour />{/if}
 {#if app.toast}<div class="toast" role="status">{app.toast}</div>{/if}
 <DialogHost />
 
