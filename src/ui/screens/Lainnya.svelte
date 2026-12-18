@@ -1,6 +1,7 @@
 <script lang="ts">
   import { app } from '../../lib/data/store.svelte';
   import { tglIndo } from '../../lib/engine/util';
+  import { PERANGKAT } from '../../lib/data/desktop';
   import { push } from '../nav.svelte';
   import { tema, setTema } from '../lib/theme.svelte';
   import Icon from '../components/Icon.svelte';
@@ -80,7 +81,7 @@
         </div>
       </div>
     </div>
-    <div class="section-foot">Otomatis mengikuti pengaturan tema di HP.</div>
+    <div class="section-foot">Otomatis mengikuti pengaturan tema di {PERANGKAT}.</div>
   </div>
 
   <p class="t-cap muted center" style="margin-top:8px;line-height:1.6">BUM Desa Digital {__APP_VERSION__}<br />Berjalan sepenuhnya tanpa internet · Mengacu Kepmendesa PDTT 136/2022</p>

@@ -9,3 +9,5 @@ keystore.properties
 .env
 .DS_Store
 coverage/
+.desktop/
+out-desktop/

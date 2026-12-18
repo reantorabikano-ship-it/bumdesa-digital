@@ -11,8 +11,9 @@ menyusun jurnal dan laporan keuangan resmi sesuai **Kepmendesa PDTT No. 136 Tahu
 
 - Pemilik: Rean (GitHub `reantorabikano-ship-it`). Berbahasa Indonesia, zona waktu Asia/Jakarta (WIB).
 - Repo: https://github.com/reantorabikano-ship-it/bumdesa-digital (privat), branch `main`.
-- Versi terakhir: **1.4.0** (19 Des 2026).
-- Target: Android 7.0+ (minSdk 24), HP dan tablet. Tanpa internet, tanpa akun, tanpa server.
+- Versi terakhir: **1.5.0** (19 Des 2026).
+- Target: Android 7.0+ (minSdk 24), HP dan tablet. Juga **Windows** (dua installer: Windows 10/11 dengan Electron 45,
+  Windows 8/8.1 dengan Electron 22). Tanpa internet, tanpa akun, tanpa server.
 - Pengguna sasaran: bendahara/pengurus BUM Desa yang bukan akuntan, sering "malas input" dan sudah punya catatan lama di Excel.
 
 ## Teknologi
@@ -39,6 +40,9 @@ src/lib/engine/   mesin akuntansi murni (tanpa UI)
   calk.ts         Catatan atas Laporan Keuangan
 src/lib/data/     store.svelte.ts (app.data, mutate, persist, toast, autoBackup), files, cadangan
 src/lib/export/   pdf, excel, templateImpor.ts (pembuat template .xlsx + dropdown)
+src/lib/data/desktop.ts  jembatan Windows: desktop() = window.bdDesktop atau null; PERANGKAT = 'HP' | 'komputer'
+electron/         main.cjs + preload.cjs (Electron). Harus tetap jalan di Electron 22 / Node 16 (Windows 8)
+scripts/siapkan-desktop.mjs  menyiapkan .desktop/<win10|win8>/ untuk electron-builder (tanpa dependensi Android)
 src/ui/           App.svelte, nav.svelte.ts, screens/, components/, lib/ (backbutton, tour, portal, icons, dialog)
 tests/            akuntansi, impor, imporTemplate, master
 android/          proyek Android Capacitor
@@ -61,6 +65,17 @@ android/          proyek Android Capacitor
 - PIN 4–8 digit; jumlah titik di layar kunci mengikuti panjang PIN (`pinPanjang`).
 - Bahasa UI: Indonesia sehari-hari, hindari istilah akuntansi di layar pencatatan.
 
+## Versi Windows (Electron)
+
+- Halaman web sama persis dengan APK. Kode yang menyentuh sistem memeriksa `desktop()` lebih dulu, lalu `Capacitor.isNativePlatform()`,
+  lalu jatuh ke perilaku peramban. Jangan memakai plugin Capacitor tanpa cabang desktop.
+- Data: `%APPDATA%\BUM Desa Digital\data\appdata.json` (tulis aman: .tmp → rename, salinan .bak). Cadangan otomatis di `...\cadangan` (4 terakhir).
+- `simpanDanBagikan` di Windows membuka "Simpan sebagai" lalu Explorer; mengembalikan '' bila dibatalkan.
+- Teks layar yang menyebut perangkat memakai `PERANGKAT` ("HP"/"komputer"), bukan "HP" langsung.
+- Electron 22 = versi terakhir untuk Windows 7/8/8.1; jangan naikkan varian `win8`. Fitur web baru harus tetap jalan di Chromium 108.
+- Installer win10 hanya x64 (Electron baru tanpa ia32); installer win8 x64 + ia32 dan juga dipakai Windows 10 32-bit.
+- Satu jendela saja (single instance lock) agar data tidak saling menimpa. Tanpa bilah menu; Esc = kembali, Ctrl +/−/0 = zoom, F11 = layar penuh.
+
 ## Impor Excel (fitur andalan)
 
 Template diunduh dari **Lainnya › Impor dari Excel** dan sudah terisi data BUM Desa itu. Sheet:
@@ -78,7 +93,9 @@ PETUNJUK, PROFIL, UNIT USAHA, KAS & REKENING, ATURAN AD-ART, BUKU KAS, SALDO AWA
 ## Rilis
 
 - Naikkan `"version"` di `package.json`, commit, push ke `main`. Workflow otomatis membuat **GitHub Release** bertag versi itu
-  (tanpa "v") dengan `BUM-Desa-Digital-<versi>.apk` terlampir, bila Release untuk versi tersebut belum ada.
+  (tanpa "v") dengan `BUM-Desa-Digital-<versi>.apk` terlampir, bila Release untuk versi tersebut belum ada. Job `windows`
+  (runner Windows, setelah APK berhasil) lalu menempelkan `…-Windows-10-11.exe` dan `…-Windows-8.exe`.
+- electron-builder dipanggil lewat `npx electron-builder@26` dan **tidak** ada di package.json, supaya package-lock Android tidak berubah.
   Push tanpa menaikkan versi hanya menghasilkan artifact build.
 - APK ditandatangani kunci rilis dari secret repo (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`).
   Keystore disimpan terpisah oleh pemilik dan **tidak boleh** masuk repo. Kunci harus selalu sama agar pembaruan bisa dipasang di atas versi lama tanpa hapus data.
@@ -94,9 +111,12 @@ npm run build
 ```
 
 Sebelum rilis: `npm test`, `npm run check`, build, dan uji alur di browser (terang & gelap, lebar HP 390px dan tablet).
+Untuk Windows, coba juga installer dari artifact Actions di Windows 10/11 dan, bila ada, Windows 8.1.
 
 ## Riwayat versi
 
+- **1.5.0** Versi Windows: installer Windows 10/11 64-bit (Electron 45) dan Windows 8/8.1 + Windows 10 32-bit (Electron 22);
+  data di %APPDATA%, simpan lewat "Simpan sebagai", teks layar menyebut HP/komputer.
 - **1.4.0** Template Excel lengkap (Profil, Unit, Kas, Aturan) dengan dropdown lintas sheet; impor tanpa data ganda; SALDO AWAL 3 kolom;
   pilihan "Isi lewat Excel" di awal; kalender pilih tahun; titik PIN sesuai panjang; angka bertitik; lembar gelap tidak tembus pandang di tablet.
 - **1.3.1** Tolak nama kas berisi angka saja; tebakan "pelunasan kasbon".

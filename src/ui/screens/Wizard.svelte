@@ -2,6 +2,7 @@
   import { saatKembali } from '../lib/backbutton';
   import DateInput from '../components/DateInput.svelte';
   import { app, mutate, persist, toast, autoBackup } from '../../lib/data/store.svelte';
+  import { PERANGKAT } from '../../lib/data/desktop';
   import UnitManager from '../components/UnitManager.svelte';
   import RekeningManager from '../components/RekeningManager.svelte';
   import SaldoAwalForm from '../components/SaldoAwalForm.svelte';
@@ -59,7 +60,7 @@
   const slide = [
     { i: 'pen-line', tone: 'green', t: 'Catat semudah menulis di buku', s: 'Pilih jenis transaksi, ketik jumlahnya, selesai. Jurnalnya dibuat otomatis.' },
     { i: 'file-text', tone: 'blue', t: 'Laporan resmi tanpa hitung manual', s: 'Laba rugi, posisi keuangan, arus kas, perubahan ekuitas, dan CaLK sesuai Kepmendesa PDTT 136/2022.' },
-    { i: 'shield-check', tone: 'indigo', t: 'Data aman di HP ini', s: 'Tanpa internet dan tanpa akun. Punya catatan lama di Excel? Bisa dipindahkan sekaligus.' },
+    { i: 'shield-check', tone: 'indigo', t: 'Data aman di ' + PERANGKAT + ' ini', s: 'Tanpa internet dan tanpa akun. Punya catatan lama di Excel? Bisa dipindahkan sekaligus.' },
   ] as const;
   let geser = $state<HTMLDivElement>();
   let hal = $state(0);

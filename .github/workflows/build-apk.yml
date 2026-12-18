@@ -1,8 +1,9 @@
-name: Build APK
+name: Build APK & Windows
 
+# Membuat APK Android dan dua installer Windows (Windows 10/11 dan Windows 8/8.1).
 # Jalan otomatis setiap push ke main, saat Release diterbitkan / tag versi dibuat
 # (v1.0.0 atau 1.0.0), atau manual lewat tab Actions → Build APK → Run workflow
-# (isi kolom "tag" untuk menempelkan APK ke Release yang sudah ada).
+# (isi kolom "tag" untuk menempelkan APK & installer ke Release yang sudah ada).
 on:
   push:
     branches: [main]
@@ -28,6 +29,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    outputs:
+      versi: ${{ steps.versi.outputs.versi }}
+      rilis: ${{ steps.versi.outputs.rilis }}
     env:
       VERSION_CODE: ${{ github.run_number }}
     steps:
@@ -45,6 +49,7 @@ jobs:
           cache: gradle
 
       - name: Tentukan versi
+        id: versi
         env:
           INPUT_TAG: ${{ github.event.inputs.tag }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
@@ -62,8 +67,12 @@ jobs:
           if [[ -n "$TAG" ]]; then
             echo "VERSION_NAME=${TAG#v}" >> "$GITHUB_ENV"
             echo "RILIS=$TAG" >> "$GITHUB_ENV"
+            echo "versi=${TAG#v}" >> "$GITHUB_OUTPUT"
+            echo "rilis=$TAG" >> "$GITHUB_OUTPUT"
           else
-            echo "VERSION_NAME=$(node -p "require('./package.json').version")-build.${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+            V="$(node -p "require('./package.json').version")-build.${GITHUB_RUN_NUMBER}"
+            echo "VERSION_NAME=$V" >> "$GITHUB_ENV"
+            echo "versi=$V" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Pasang dependensi
@@ -95,7 +104,7 @@ jobs:
             [ -f ~/.android/debug.keystore ] || keytool -genkeypair -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - name: Build APK
+      - name: Build APK & Windows
         working-directory: android
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -124,5 +133,76 @@ jobs:
           else
             gh release create "$RILIS" out/*.apk \
               --title "BUM Desa Digital $VERSION_NAME" \
-              --notes "APK untuk Android 7.0 ke atas (HP & tablet). Unduh file .apk di bawah, lalu pasang di HP."
+              --notes "$(printf '%s\n' \
+                'Unduh sesuai perangkat:' \
+                '' \
+                '- **HP / tablet Android 7.0 ke atas**: file `.apk`' \
+                '- **Komputer Windows 10 atau 11 (64-bit)**: file `-Windows-10-11.exe`' \
+                '- **Komputer Windows 8 atau 8.1, atau Windows 10 32-bit**: file `-Windows-8.exe`' \
+                '' \
+                'Bila muncul peringatan SmartScreen, pilih *More info* lalu *Run anyway*.' \
+                'Data di HP dan komputer terpisah. Pindahkan lewat Lainnya > Cadangan & pulihkan.')"
           fi
+
+  windows:
+    # Kode web sama persis dengan APK; hanya pembungkusnya Electron.
+    # Electron 23+ tidak jalan di Windows 7/8/8.1, jadi Windows 8 memakai Electron 22.
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - varian: win10
+            electron: '45'
+          - varian: win8
+            electron: '22'
+    env:
+      VERSION_NAME: ${{ needs.build.outputs.versi }}
+      RILIS: ${{ needs.build.outputs.rilis }}
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Pasang dependensi
+        run: npm ci
+
+      - name: Build web
+        run: npm run build
+
+      - name: Siapkan proyek Electron ${{ matrix.electron }}
+        run: |
+          # Versi patch terbaru dari seri Electron yang dipilih (mis. 22 -> 22.3.27).
+          EV=$(npm view "electron@^${{ matrix.electron }}" version --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const v=JSON.parse(s);console.log(Array.isArray(v)?v[v.length-1]:v)})")
+          echo "Electron $EV"
+          node scripts/siapkan-desktop.mjs ${{ matrix.varian }} "$EV" "$VERSION_NAME"
+
+      - name: Build installer
+        run: npx --yes electron-builder@26 --win --projectDir ".desktop/${{ matrix.varian }}" --publish never
+
+      - name: Kumpulkan hasil
+        run: |
+          mkdir -p out
+          cp out-desktop/*.exe out/
+          ls -la out
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: BUM-Desa-Digital-${{ env.VERSION_NAME }}-${{ matrix.varian }}
+          path: out/*.exe
+          retention-days: 30
+
+      - name: Tempel installer ke Release
+        if: env.RILIS != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$RILIS" out/*.exe --clobber

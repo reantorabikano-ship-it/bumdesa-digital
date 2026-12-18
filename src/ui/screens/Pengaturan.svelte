@@ -6,6 +6,7 @@
   import type { Kategori } from '../../lib/engine/types';
   import { uid } from '../../lib/engine/util';
   import { clearAll } from '../../lib/data/db';
+  import { PERANGKAT } from '../../lib/data/desktop';
   import { hashPin } from '../pin';
   import { beritahu, konfirmasi, tanya } from '../lib/dialog.svelte';
   import { tema, setTema } from '../lib/theme.svelte';
@@ -60,7 +61,7 @@
     toast('PIN dihapus');
   }
   async function hapusSemua() {
-    const v = await tanya({ judul: 'Hapus semua data?', pesan: 'Semua transaksi, laporan, dan pengaturan di HP ini akan hilang dan tidak bisa dikembalikan. Buat cadangan lebih dulu. Ketik HAPUS untuk melanjutkan.', ok: 'Hapus semua', bahaya: true, input: { placeholder: 'HAPUS' } });
+    const v = await tanya({ judul: 'Hapus semua data?', pesan: 'Semua transaksi, laporan, dan pengaturan di ' + PERANGKAT + ' ini akan hilang dan tidak bisa dikembalikan. Buat cadangan lebih dulu. Ketik HAPUS untuk melanjutkan.', ok: 'Hapus semua', bahaya: true, input: { placeholder: 'HAPUS' } });
     if (v?.trim().toUpperCase() !== 'HAPUS') return;
     await clearAll();
     app.data = dataKosong();
@@ -160,7 +161,7 @@
   </div>
 
   <div class="section">
-    <div class="group"><button class="row tap danger center-text" onclick={hapusSemua}>Hapus semua data di HP ini</button></div>
+    <div class="group"><button class="row tap danger center-text" onclick={hapusSemua}>Hapus semua data di {PERANGKAT} ini</button></div>
     <div class="section-foot">Tindakan ini tidak bisa dibatalkan. Buat cadangan lebih dulu.</div>
   </div>
 </div>
