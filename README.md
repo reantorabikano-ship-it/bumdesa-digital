@@ -27,8 +27,8 @@ Proses yang berjalan otomatis saat **Tutup bulan / Tutup buku**:
 
 APK dibuat otomatis oleh GitHub Actions (`.github/workflows/build-apk.yml`):
 
-1. **Setiap push ke `main`**: buka tab **Actions** → pilih run terbaru → di bagian **Artifacts**, unduh `BUM-Desa-Digital-…`. Hasilnya file zip yang berisi APK.
-2. **Rilis resmi**: buat tag versi, misalnya `v1.0.0` (bisa lewat **Releases → Draft a new release → Choose a tag → v1.0.0**). Workflow akan menerbitkan Release yang berisi file `BUM-Desa-Digital-1.0.0.apk`.
+1. **Rilis resmi**: naikkan `"version"` di `package.json` lalu push ke `main`. Workflow otomatis menerbitkan Release bertag versi itu (mis. `1.4.0`) berisi `BUM-Desa-Digital-1.4.0.apk`.
+2. **Push tanpa naik versi**: APK uji tersedia di tab **Actions** → run terbaru → **Artifacts**.
 3. **Manual**: **Actions → Build APK → Run workflow**.
 
 ### Kunci tanda tangan (wajib sebelum APK dibagikan)
