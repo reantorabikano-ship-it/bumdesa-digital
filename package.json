@@ -1,0 +1,37 @@
+{
+  "name": "bumdesa-digital",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "BUM Desa Digital - pembukuan BUM Desa offline sesuai Kepmendesa PDTT 136/2022",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "vitest run",
+    "cap:sync": "cap sync android"
+  },
+  "dependencies": {
+    "@capacitor-community/sqlite": "8.1.1",
+    "@capacitor/android": "8.4.3",
+    "@capacitor/core": "8.4.3",
+    "@capacitor/filesystem": "8.1.6",
+    "@capacitor/share": "8.0.3",
+    "pdfmake": "0.3.16",
+    "read-excel-file": "9.3.29",
+    "write-excel-file": "4.1.18"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.4.3",
+    "@sveltejs/vite-plugin-svelte": "6.2.4",
+    "@tsconfig/svelte": "5.0.9",
+    "@types/pdfmake": "0.3.6",
+    "jsdom": "31.3.0",
+    "svelte": "5.61.1",
+    "svelte-check": "4.8.1",
+    "typescript": "5.9.3",
+    "vite": "7.3.8",
+    "vitest": "3.2.7"
+  }
+}
