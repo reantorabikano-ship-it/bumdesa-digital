@@ -1,8 +1,10 @@
 /**
  * Penyimpanan lokal. Di Android memakai SQLite (@capacitor-community/sqlite),
+ * di Windows memakai file di folder data aplikasi (lewat electron/main.cjs),
  * di browser (pengembangan) memakai localStorage. Tidak ada koneksi internet.
  */
 import { Capacitor } from '@capacitor/core';
+import { desktop } from './desktop';
 import { CapacitorSQLite, SQLiteConnection, type SQLiteDBConnection } from '@capacitor-community/sqlite';
 
 const DB_NAME = 'bumdesa_digital';
@@ -22,6 +24,8 @@ async function open(): Promise<SQLiteDBConnection> {
 const native = () => Capacitor.isNativePlatform();
 
 export async function loadRaw(): Promise<string | null> {
+  const pc = desktop();
+  if (pc) return pc.muat();
   if (!native()) return localStorage.getItem(DB_NAME + ':' + KEY);
   const db = await open();
   const r = await db.query('SELECT v FROM kv WHERE k = ?;', [KEY]);
@@ -29,6 +33,8 @@ export async function loadRaw(): Promise<string | null> {
 }
 
 export async function saveRaw(json: string): Promise<void> {
+  const pc = desktop();
+  if (pc) return pc.simpan(json);
   if (!native()) {
     localStorage.setItem(DB_NAME + ':' + KEY, json);
     return;
@@ -38,6 +44,8 @@ export async function saveRaw(json: string): Promise<void> {
 }
 
 export async function clearAll(): Promise<void> {
+  const pc = desktop();
+  if (pc) return pc.hapus();
   if (!native()) {
     localStorage.removeItem(DB_NAME + ':' + KEY);
     return;

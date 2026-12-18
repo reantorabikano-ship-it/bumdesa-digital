@@ -4,6 +4,7 @@
   import IconBox from '../components/IconBox.svelte';
   import { go } from '../nav.svelte';
   import { mulaiTur } from '../lib/tour.svelte';
+  import { PERANGKAT } from '../../lib/data/desktop';
 
   const bab: { judul: string; isi: string[] }[] = [
     {
@@ -60,10 +61,10 @@
     {
       judul: 'Menjaga data tetap aman',
       isi: [
-        'Data hanya tersimpan di HP ini dan aplikasi tidak memerlukan internet.',
+        'Data hanya tersimpan di ' + PERANGKAT + ' ini dan aplikasi tidak memerlukan internet.',
         'Buat cadangan minimal seminggu sekali di Lainnya › Cadangan & pulihkan, lalu simpan file .bumdesa di tempat lain seperti WhatsApp, email, atau flashdisk.',
-        'Aplikasi juga menyimpan 4 cadangan otomatis terakhir di dalam HP.',
-        'Pindah HP: buat cadangan di HP lama, kirim filenya, pasang aplikasi di HP baru, lalu pilih Pulihkan.',
+        'Aplikasi juga menyimpan 4 cadangan otomatis terakhir di dalam ' + PERANGKAT + '.',
+        'Pindah ' + PERANGKAT + ': buat cadangan di ' + PERANGKAT + ' lama, kirim atau salin filenya, pasang aplikasi di ' + PERANGKAT + ' baru, lalu pilih Pulihkan. Cara ini juga untuk memindahkan data antara HP dan komputer.',
         'Jangan menghapus aplikasi sebelum membuat cadangan, karena data ikut terhapus.',
       ],
     },

@@ -2,6 +2,7 @@
 import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
+import { desktop } from './desktop';
 
 function blobToBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -12,9 +13,15 @@ function blobToBase64(blob: Blob): Promise<string> {
   });
 }
 
-/** Simpan lalu buka lembar "Bagikan" Android (WhatsApp, email, Drive lokal, Bluetooth, dll.). */
+/**
+ * Simpan lalu buka lembar "Bagikan" Android (WhatsApp, email, Drive lokal, Bluetooth, dll.).
+ * Di Windows: jendela "Simpan sebagai", lalu folder tujuan dibuka di Explorer.
+ * Mengembalikan lokasi file, atau string kosong bila pengguna membatalkan.
+ */
 export async function simpanDanBagikan(nama: string, data: Blob | string, mime: string): Promise<string> {
   const blob = typeof data === 'string' ? new Blob([data], { type: mime }) : data;
+  const pc = desktop();
+  if (pc) return (await pc.simpanFile(nama, new Uint8Array(await blob.arrayBuffer()))) ?? '';
   if (!Capacitor.isNativePlatform()) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -32,6 +39,8 @@ export async function simpanDanBagikan(nama: string, data: Blob | string, mime: 
 
 /** Cadangan otomatis di penyimpanan internal aplikasi (menyimpan 4 versi terakhir). */
 export async function cadanganInternal(nama: string, json: string): Promise<void> {
+  const pc = desktop();
+  if (pc) return pc.cadanganTulis(nama, json);
   if (!Capacitor.isNativePlatform()) return;
   await Filesystem.writeFile({ path: 'cadangan/' + nama, data: json, directory: Directory.Data, encoding: Encoding.UTF8, recursive: true });
   const list = await Filesystem.readdir({ path: 'cadangan', directory: Directory.Data });
@@ -40,6 +49,8 @@ export async function cadanganInternal(nama: string, json: string): Promise<void
 }
 
 export async function daftarCadanganInternal(): Promise<string[]> {
+  const pc = desktop();
+  if (pc) return pc.cadanganDaftar().catch(() => []);
   if (!Capacitor.isNativePlatform()) return [];
   try {
     const list = await Filesystem.readdir({ path: 'cadangan', directory: Directory.Data });
@@ -50,6 +61,8 @@ export async function daftarCadanganInternal(): Promise<string[]> {
 }
 
 export async function bacaCadanganInternal(nama: string): Promise<string> {
+  const pc = desktop();
+  if (pc) return pc.cadanganBaca(nama);
   const r = await Filesystem.readFile({ path: 'cadangan/' + nama, directory: Directory.Data, encoding: Encoding.UTF8 });
   return typeof r.data === 'string' ? r.data : await (r.data as Blob).text();
 }
