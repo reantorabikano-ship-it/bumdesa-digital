@@ -7,7 +7,9 @@ import { AKUN_ASET } from './aset';
 import { terkunci } from './closing';
 import { buatTx } from './transaksi';
 import { inputKosong, simpanSaldoAwal, type InputSaldoAwal } from './saldoAwal';
-import type { AppData, Barang, JenisAset, Kategori, Transaksi, Unit } from './types';
+import { simpanAturan, tambahRekening, tambahUnit } from './setup';
+import { KATALOG_USAHA } from './catalog';
+import type { AppData, AturanADART, Barang, JenisAset, Kategori, Profil, TempatUang, Transaksi, TujuanPos, Unit } from './types';
 import { PUSAT } from './types';
 import { dayBefore, parseRupiah, uid } from './util';
 import { parseTanggal as parseTanggalDasar } from './impor';
@@ -16,6 +18,10 @@ type Sel = string | number | boolean | Date | null | undefined;
 export interface Sheet { sheet: string; data: Sel[][] }
 
 export const SHEET = {
+  profil: 'PROFIL',
+  unit: 'UNIT USAHA',
+  rekening: 'KAS & REKENING',
+  aturan: 'ATURAN AD-ART',
   kas: 'BUKU KAS',
   saldo: 'SALDO AWAL',
   piutang: 'PIUTANG & UTANG',
@@ -26,8 +32,12 @@ export const SHEET = {
 } as const;
 
 export const KOLOM = {
+  profil: ['Isian', 'Nilai'],
+  unit: ['Nama unit', 'Jenis usaha', 'Cara catat stok'],
+  rekening: ['Nama', 'Jenis', 'No. rekening', 'Dipegang unit'],
+  aturanPos: ['Nama pos', 'Tujuan', 'Persen'],
   kas: ['Tanggal', 'Uraian', 'Penerimaan', 'Pengeluaran', 'Kategori', 'Unit', 'Kas', 'Pihak'],
-  saldo: ['Pos', 'Nilai'],
+  saldo: ['Pos', 'Kas / Unit', 'Nilai'],
   piutang: ['Jenis', 'Nama pihak', 'Unit', 'Jumlah', 'Jatuh tempo', 'Jangka panjang'],
   aset: ['Nama aset', 'Jenis aset', 'Unit', 'Tanggal beli', 'Harga beli', 'Akumulasi penyusutan', 'Masa manfaat (tahun)'],
   barang: ['Unit', 'Nama barang', 'Satuan', 'Harga jual', 'Stok awal', 'Harga beli per satuan'],
@@ -155,7 +165,18 @@ export function buatPenebak(d: AppData) {
 
 export interface Masalah { sheet: string; baris: number; pesan: string }
 export type DrafTx = Partial<Transaksi> & Pick<Transaksi, 'jenis' | 'tanggal' | 'nominal'>;
+/** Perubahan data dasar dari sheet PROFIL, UNIT USAHA, KAS & REKENING, ATURAN AD-ART. */
+export interface SetupImpor {
+  profil: Partial<Profil>;
+  mulai?: string;
+  unitBaru: { id: string; nama: string; katalog?: string; sifat?: 'dagang' | 'jasa' | 'produksi'; modeStok: Unit['modeStok'] }[];
+  unitUbah: { id: string; modeStok: Unit['modeStok'] }[];
+  kasBaru: { id: string; nama: string; jenis: TempatUang['jenis']; noRekening?: string; unitId: string }[];
+  kasUbah: { id: string; noRekening: string }[];
+  aturan?: AturanADART;
+}
 export interface HasilTemplate {
+  setup: SetupImpor;
   transaksi: { sheet: string; baris: number; tx: DrafTx; tebak?: boolean }[];
   saldoAwal: InputSaldoAwal | null;
   barang: Omit<Barang, 'id' | 'aktif'>[];
@@ -198,13 +219,192 @@ export function barisSaldoAwal(d: AppData) {
   return out;
 }
 
+/** Pilihan kolom Pos di sheet SALDO AWAL (format 3 kolom: Pos | Kas / Unit | Nilai). */
+export const POS_SA = [
+  { label: 'Uang di kas/rekening', kind: 'kas' as const },
+  { label: 'Persediaan barang dagangan', kind: 'stok' as const, akun: '1.1.05.01' },
+  { label: 'Persediaan bahan baku', kind: 'stok' as const, akun: '1.1.05.02' },
+  { label: 'Persediaan barang jadi', kind: 'stok' as const, akun: '1.1.05.04' },
+  { label: 'Penyertaan modal desa', kind: 'modalDesa' as const },
+  { label: 'Penyertaan modal masyarakat', kind: 'modalMasyarakat' as const },
+  { label: 'Hibah / donasi', kind: 'donasi' as const },
+];
+
+/** Baris isian SALDO AWAL untuk template (3 kolom), dibuat dari data BUM Desa ini. */
+export function barisSaldoAwal3(d: AppData): [string, string][] {
+  const out: [string, string][] = [];
+  for (const k of d.tempatUang.filter((x) => x.aktif)) out.push(['Uang di kas/rekening', k.nama]);
+  for (const u of d.unit.filter((x) => x.aktif)) {
+    if (u.sifat === 'dagang') out.push(['Persediaan barang dagangan', u.nama]);
+    if (u.sifat === 'produksi') { out.push(['Persediaan bahan baku', u.nama]); out.push(['Persediaan barang jadi', u.nama]); }
+  }
+  out.push(['Penyertaan modal desa', ''], ['Penyertaan modal masyarakat', ''], ['Hibah / donasi', '']);
+  return out;
+}
+
 /** Angka uang: sel angka, atau teks "1.750.000" / "Rp 1.750.000,00". */
 const uang = (v: Sel) => (typeof v === 'number' ? Math.round(v) : parseRupiah(String(v ?? '').replace(/,\d{1,2}\s*$/, '')));
 const ya = (v: Sel) => /^(y|ya|iya|yes|1|true|panjang)/.test(norm(v));
 
+const setupKosong = (): SetupImpor => ({ profil: {}, unitBaru: [], unitUbah: [], kasBaru: [], kasUbah: [] });
+export const adaSetup = (s: SetupImpor) => Object.keys(s.profil).length > 0 || !!s.mulai || s.unitBaru.length > 0 || s.unitUbah.length > 0 || s.kasBaru.length > 0 || s.kasUbah.length > 0 || !!s.aturan;
+
+export const PROFIL_BARIS: [keyof Profil | 'mulai', string][] = [
+  ['nama', 'Nama BUM Desa'], ['desa', 'Desa'], ['kecamatan', 'Kecamatan'], ['kabupaten', 'Kabupaten'], ['alamat', 'Alamat kantor'],
+  ['nomorPerdes', 'No. Perdes pendirian'], ['direktur', 'Direktur'], ['bendahara', 'Bendahara'], ['pengawas', 'Pengawas'], ['mulai', 'Mulai pembukuan di aplikasi'],
+];
+export const JENIS_UNIT_LAIN: { nama: string; sifat: 'dagang' | 'jasa' | 'produksi' }[] = [
+  { nama: 'Dagang lainnya', sifat: 'dagang' }, { nama: 'Jasa lainnya', sifat: 'jasa' }, { nama: 'Produksi lainnya', sifat: 'produksi' },
+];
+export const pilihanJenisUnit = () => [...KATALOG_USAHA.map((k) => k.nama), ...JENIS_UNIT_LAIN.map((j) => j.nama)];
+export const STOK_LABEL: Record<Unit['modeStok'], string> = { opname: 'Stok opname', barang: 'Per barang' };
+export const JENIS_KAS_LABEL: Record<TempatUang['jenis'], string> = { tunai: 'Kas tunai', bank: 'Rekening bank', kecil: 'Kas kecil' };
+export const TUJUAN_LABEL: Record<TujuanPos, string> = {
+  desa: 'Bagi hasil Desa (PADes)', masyarakat: 'Bagi hasil Masyarakat', dicadangkan: 'Laba dicadangkan', tidak_dicadangkan: 'Laba tidak dicadangkan', lain: 'Pos lain',
+};
+export const FREKUENSI_LABEL: Record<AturanADART['frekuensi'], string> = { tahunan: 'Setiap tahun', semester: 'Setiap semester', bulanan: 'Setiap bulan' };
+export const ATURAN_BARIS = ['Nomor AD/ART', 'Berlaku mulai', 'Laba dibagi', 'Tutup rugi tahun lalu dulu'] as const;
+
+function bacaSetup(d: AppData, cari: (n: string) => Sheet | undefined, hasil: HasilTemplate) {
+  const st = hasil.setup;
+  const salah = (sheet: string, baris: number, pesan: string) => hasil.masalah.push({ sheet, baris, pesan });
+
+  // ---------- PROFIL: baris "Isian | Nilai"; yang kosong tidak mengubah apa pun
+  const pf = cari(SHEET.profil);
+  if (pf) pf.data.forEach((r, i) => {
+    const label = norm(r[0]);
+    const k = PROFIL_BARIS.find(([, l]) => norm(l) === label)?.[0];
+    if (!k) return;
+    const v = r[1];
+    if (k === 'mulai') {
+      if (!String(v ?? '').trim()) return;
+      const t = parseTanggal(v);
+      if (!t) return salah(pf.sheet, i + 1, 'Tanggal mulai pembukuan tidak terbaca');
+      if (t === d.mulaiPembukuan) return;
+      if (d.transaksi.some((x) => !x.batal && x.jenis !== 'saldo_awal')) return salah(pf.sheet, i + 1, 'Tanggal mulai tidak bisa diubah karena sudah ada transaksi. Baris ini diabaikan');
+      st.mulai = t;
+      return;
+    }
+    const s = String(v ?? '').trim();
+    if (s && s !== d.profil[k]) (st.profil as Record<string, string>)[k] = s;
+  });
+
+  // ---------- UNIT USAHA
+  const un = cari(SHEET.unit);
+  if (un && un.data.length) {
+    const p = petakan(un.data, KOLOM.unit, ['Nama unit']);
+    if (!p) salah(un.sheet, 1, 'Kolom Nama unit tidak ditemukan');
+    else un.data.slice(p.mulai).forEach((r, i) => {
+      const baris = p.mulai + i + 1;
+      if (kosong(r)) return;
+      const g = (k: string) => (p.idx[k] >= 0 ? r[p.idx[k]] : null);
+      const nama = String(g('Nama unit') ?? '').trim();
+      if (!nama) return salah(un.sheet, baris, 'Nama unit kosong');
+      const sv = norm(g('Cara catat stok'));
+      const modeStok: Unit['modeStok'] | undefined = !sv ? undefined : sv.startsWith('per') || sv.includes('barang') ? 'barang' : 'opname';
+      const ada = d.unit.find((u) => norm(u.nama) === norm(nama));
+      if (ada) {
+        if (modeStok && modeStok !== ada.modeStok && (ada.sifat === 'dagang' || ada.sifat === 'produksi')) {
+          if (d.transaksi.some((t) => t.unitId === ada.id && t.jenis !== 'saldo_awal')) salah(un.sheet, baris, `Cara catat stok ${ada.nama} tidak diubah karena unit ini sudah punya transaksi`);
+          else st.unitUbah.push({ id: ada.id, modeStok });
+        }
+        return;
+      }
+      const jv = norm(g('Jenis usaha'));
+      const kat = KATALOG_USAHA.find((k) => norm(k.nama) === jv);
+      const lain = JENIS_UNIT_LAIN.find((j) => norm(j.nama) === jv) ?? (jv.startsWith('dagang') ? JENIS_UNIT_LAIN[0] : jv.startsWith('produksi') ? JENIS_UNIT_LAIN[2] : jv.startsWith('jasa') ? JENIS_UNIT_LAIN[1] : undefined);
+      if (!kat && !lain) return salah(un.sheet, baris, jv ? `Jenis usaha "${g('Jenis usaha')}" tidak dikenal. Pilih dari daftar` : 'Isi Jenis usaha');
+      if (st.unitBaru.some((u) => norm(u.nama) === norm(nama))) return salah(un.sheet, baris, `Unit "${nama}" ditulis dua kali`);
+      st.unitBaru.push({ id: uid(), nama, katalog: kat?.key, sifat: kat ? undefined : lain!.sifat, modeStok: modeStok ?? 'opname' });
+    });
+  }
+
+  // ---------- KAS & REKENING
+  const rk = cari(SHEET.rekening);
+  if (rk && rk.data.length) {
+    const p = petakan(rk.data, KOLOM.rekening, ['Nama']);
+    if (!p) salah(rk.sheet, 1, 'Kolom Nama tidak ditemukan');
+    else rk.data.slice(p.mulai).forEach((r, i) => {
+      const baris = p.mulai + i + 1;
+      if (kosong(r)) return;
+      const g = (k: string) => (p.idx[k] >= 0 ? r[p.idx[k]] : null);
+      const nama = String(g('Nama') ?? '').trim();
+      if (!nama) return salah(rk.sheet, baris, 'Nama kas/rekening kosong');
+      if (/^[\d.,\s]+$/.test(nama)) return salah(rk.sheet, baris, 'Nama berisi angka saja. Isi nama tempat uang; saldonya di sheet SALDO AWAL');
+      const no = String(g('No. rekening') ?? '').trim();
+      const ada = d.tempatUang.find((k) => norm(k.nama) === norm(nama));
+      if (ada) { if (no && no !== (ada.noRekening ?? '')) st.kasUbah.push({ id: ada.id, noRekening: no }); return; }
+      const jv = norm(g('Jenis'));
+      const jenis: TempatUang['jenis'] = jv.includes('kecil') ? 'kecil' : jv.includes('tunai') ? 'tunai' : 'bank';
+      const uv = g('Dipegang unit');
+      let unitId = 'pusat';
+      if (String(uv ?? '').trim()) {
+        const u = d.unit.find((x) => norm(x.nama) === norm(uv)) ?? st.unitBaru.find((x) => norm(x.nama) === norm(uv));
+        if (!u) return salah(rk.sheet, baris, `Unit "${uv}" tidak ditemukan`);
+        unitId = u.id;
+      }
+      if (st.kasBaru.some((k) => norm(k.nama) === norm(nama))) return salah(rk.sheet, baris, `"${nama}" ditulis dua kali`);
+      st.kasBaru.push({ id: uid(), nama, jenis, noRekening: no || undefined, unitId });
+    });
+  }
+
+  // ---------- ATURAN AD-ART: baris isian di atas, lalu tabel pos
+  const at = cari(SHEET.aturan);
+  if (at && at.data.length) {
+    const nilai = (label: string) => at.data.find((r) => norm(r[0]) === norm(label))?.[1];
+    const p = petakan(at.data, KOLOM.aturanPos, ['Nama pos', 'Persen']);
+    if (p) {
+      const pos: AturanADART['pos'] = [];
+      at.data.slice(p.mulai).forEach((r, i) => {
+        const baris = p.mulai + i + 1;
+        if (kosong(r)) return;
+        const g = (k: string) => (p.idx[k] >= 0 ? r[p.idx[k]] : null);
+        const nama = String(g('Nama pos') ?? '').trim();
+        const persen = Number(String(g('Persen') ?? '').replace('%', '').replace(',', '.')) || 0;
+        if (!nama && !persen) return;
+        if (!nama) return salah(at.sheet, baris, 'Nama pos kosong');
+        const tv = norm(g('Tujuan'));
+        const tujuan = (Object.entries(TUJUAN_LABEL).find(([, l]) => norm(l) === tv || (tv && norm(l).startsWith(tv)))?.[0] ?? 'lain') as TujuanPos;
+        pos.push({ id: uid(), nama, persen: persen <= 1 && persen > 0 && String(g('Persen')).includes('.') && !String(g('Persen')).includes('%') ? persen * 100 : persen, tujuan });
+      });
+      const total = pos.reduce((s, x) => s + x.persen, 0);
+      if (total > 0) {
+        if (Math.abs(total - 100) > 0.001) salah(at.sheet, p.mulai, `Total persen pembagian laba harus 100% (sekarang ${Math.round(total * 100) / 100}%). Aturan tidak diimpor`);
+        else {
+          const mulaiV = nilai(ATURAN_BARIS[1]);
+          const berlaku = (String(mulaiV ?? '').trim() && parseTanggal(mulaiV)) || st.mulai || d.mulaiPembukuan;
+          const fv = norm(nilai(ATURAN_BARIS[2]));
+          const frekuensi = (Object.entries(FREKUENSI_LABEL).find(([, l]) => norm(l) === fv)?.[0] ?? (fv.includes('semester') ? 'semester' : fv.includes('bulan') ? 'bulanan' : 'tahunan')) as AturanADART['frekuensi'];
+          const tr = nilai(ATURAN_BARIS[3]);
+          const sama = d.aturan.find((a) => a.berlakuMulai === berlaku);
+          const baru: AturanADART = { id: sama?.id ?? uid(), berlakuMulai: berlaku, nomorDokumen: String(nilai(ATURAN_BARIS[0]) ?? '').trim(), frekuensi, tutupRugiDulu: String(tr ?? '').trim() ? ya(tr) : true, pos };
+          const ringkas = (a: AturanADART) => JSON.stringify([a.nomorDokumen, a.frekuensi, a.tutupRugiDulu, a.pos.map((x) => [norm(x.nama), x.persen, x.tujuan])]);
+          if (!sama || ringkas(sama) !== ringkas(baru)) st.aturan = baru;
+        }
+      }
+    }
+  }
+}
+
+/** Terapkan perubahan data dasar (urutan tetap agar kode akun yang dibuat sama). */
+export function terapkanSetup(d: AppData, st: SetupImpor) {
+  Object.assign(d.profil, st.profil);
+  if (st.mulai) d.mulaiPembukuan = st.mulai;
+  for (const u of st.unitBaru) tambahUnit(d, { id: u.id, nama: u.nama, katalog: u.katalog, sifat: u.sifat, modeStok: u.modeStok });
+  for (const u of st.unitUbah) { const x = d.unit.find((y) => y.id === u.id); if (x) x.modeStok = u.modeStok; }
+  for (const k of st.kasBaru) tambahRekening(d, { id: k.id, nama: k.nama, jenis: k.jenis, noRekening: k.noRekening, unitId: k.unitId });
+  for (const k of st.kasUbah) { const x = d.tempatUang.find((y) => y.id === k.id); if (x) x.noRekening = k.noRekening; }
+  if (st.aturan) simpanAturan(d, JSON.parse(JSON.stringify(st.aturan)));
+}
+
 export function bacaTemplate(d: AppData, sheets: Sheet[]): HasilTemplate {
-  const hasil: HasilTemplate = { transaksi: [], saldoAwal: null, barang: [], masalah: [] };
+  const hasil: HasilTemplate = { setup: setupKosong(), transaksi: [], saldoAwal: null, barang: [], masalah: [] };
   const cari = (nama: string) => sheets.find((s) => norm(s.sheet) === norm(nama));
+  // data dasar dulu, pada salinan, agar sheet lain bisa memakai unit/kas yang baru ditulis di file yang sama
+  const asli = d;
+  d = JSON.parse(JSON.stringify(asli)) as AppData;
+  bacaSetup(d, cari, hasil);
+  terapkanSetup(d, hasil.setup);
   const units = d.unit.filter((u) => u.aktif);
   const unitUsaha = units.filter((u) => u.id !== PUSAT);
   const kasList = d.tempatUang.filter((k) => k.aktif);
@@ -309,18 +509,39 @@ export function bacaTemplate(d: AppData, sheets: Sheet[]): HasilTemplate {
     const p = petakan(sa.data, KOLOM.saldo, ['Pos', 'Nilai']);
     if (!p) salah(sa.sheet, 1, 'Kolom Pos dan Nilai tidak ditemukan');
     else {
-      const pos = barisSaldoAwal(d);
+      const lama = barisSaldoAwal(d);
+      const kasList = d.tempatUang.filter((k) => k.aktif);
       sa.data.slice(p.mulai).forEach((r, i) => {
         const baris = p.mulai + i + 1;
         if (kosong(r)) return;
         const label = r[p.idx['Pos']];
+        const siapa = p.idx['Kas / Unit'] >= 0 ? String(r[p.idx['Kas / Unit']] ?? '').trim() : '';
         const nilai = uang(r[p.idx['Nilai']] ?? 0);
         if (!nilai) return;
-        const x = pos.find((q) => norm(q.label) === norm(label)) ?? pos.find((q) => norm(label) && norm(q.label).startsWith(norm(label)));
-        if (!x) return salah(sa.sheet, baris, `Pos "${label}" tidak dikenal. Jangan ubah tulisan di kolom Pos`);
+        type X = { kind: 'kas' | 'stok' | 'modalDesa' | 'modalMasyarakat' | 'donasi'; id?: string; unitId?: string; akun?: string };
+        let x: X | undefined;
+        const pos = POS_SA.find((q) => norm(q.label) === norm(label)) ?? POS_SA.find((q) => norm(label) && norm(q.label).startsWith(norm(label)));
+        if (pos) {
+          if (pos.kind === 'kas') {
+            if (!siapa) return salah(sa.sheet, baris, 'Isi nama kas/rekening di kolom Kas / Unit');
+            const k = cariNama(kasList, siapa);
+            if (!k) return salah(sa.sheet, baris, `Kas "${siapa}" tidak ditemukan. Tulis dulu di sheet ${SHEET.rekening}`);
+            x = { kind: 'kas', id: k.id };
+          } else if (pos.kind === 'stok') {
+            if (!siapa) return salah(sa.sheet, baris, 'Isi nama unit di kolom Kas / Unit');
+            const u = unitDari(siapa);
+            if (!u) return salah(sa.sheet, baris, `Unit "${siapa}" tidak ditemukan. Tulis dulu di sheet ${SHEET.unit}`);
+            const cocok = (pos.akun === '1.1.05.01' && u.sifat === 'dagang') || (pos.akun !== '1.1.05.01' && u.sifat === 'produksi');
+            if (!cocok) return salah(sa.sheet, baris, `${pos.label} tidak cocok untuk unit "${u.nama}"`);
+            x = { kind: 'stok', unitId: u.id, akun: pos.akun };
+          } else x = { kind: pos.kind };
+        } else {
+          x = lama.find((q) => norm(q.label) === norm(label)) ?? lama.find((q) => norm(label) && norm(q.label).startsWith(norm(label)));
+          if (!x) return salah(sa.sheet, baris, `Pos "${label}" tidak dikenal. Pilih dari daftar`);
+        }
         if (nilai < 0 && x.kind !== 'kas') return salah(sa.sheet, baris, 'Nilai tidak boleh minus');
         adaSA = true;
-        if (x.kind === 'kas') inp.kas.find((k) => k.tempatUangId === x.id)!.saldo += nilai;
+        if (x.kind === 'kas') inp.kas.find((k) => k.tempatUangId === x!.id)!.saldo += nilai;
         else if (x.kind === 'stok') inp.persediaan.push({ unitId: x.unitId!, akun: x.akun!, nilai });
         else inp[x.kind] += nilai;
       });
@@ -425,6 +646,7 @@ export function bacaTemplate(d: AppData, sheets: Sheet[]): HasilTemplate {
 
 /** Terapkan hasil impor ke data (dipanggil di dalam mutate: gagal satu, gagal semua). */
 export function terapkanTemplate(d: AppData, h: HasilTemplate) {
+  terapkanSetup(d, h.setup);
   for (const b of h.barang) d.barang.push({ id: uid(), aktif: true, ...b });
   if (h.saldoAwal) simpanSaldoAwal(d, h.saldoAwal);
   for (const t of [...h.transaksi].sort((a, b) => a.tx.tanggal.localeCompare(b.tx.tanggal))) d.transaksi.push(buatTx(d, t.tx));

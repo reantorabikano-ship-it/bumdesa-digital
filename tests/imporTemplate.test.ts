@@ -65,3 +65,53 @@ describe('impor template', () => {
     expect(t('karung goni lagi', 'keluar', d.kategori.filter((k) => k.arah === 'keluar'))?.id).toBe('k-ops-lain');
   });
 });
+
+describe('impor data dasar', () => {
+  test('profil, unit, kas, aturan dari file dipakai sheet lain; impor ulang tidak menggandakan', () => {
+    const d = siapkan();
+    const sheets = [
+      { sheet: 'PROFIL', data: [['Isian', 'Nilai'], ['Nama BUM Desa', 'BUM Desa Maju'], ['Desa', 'Wanio'], ['Direktur', ''], ['Mulai pembukuan di aplikasi', '01/01/2026']] },
+      { sheet: 'UNIT USAHA', data: [['Nama unit', 'Jenis usaha', 'Cara catat stok'], ['Kantor Pusat', '(kantor pusat)', ''], ['Toko Desa', '', ''], ['Air Bersih', 'Jasa lainnya', ''], ['Produksi Sabun', 'Produksi lainnya', 'Stok opname']] },
+      { sheet: 'KAS & REKENING', data: [['Nama', 'Jenis', 'No. rekening', 'Dipegang unit'], ['Kas Tunai', 'Kas tunai', '', 'Kantor Pusat'], ['BNI Sabun', 'Rekening bank', '123', 'Produksi Sabun'], ['2500000', 'Kas tunai', '', '']] },
+      { sheet: 'ATURAN AD-ART', data: [['Nomor AD/ART', '01/2025'], ['Berlaku mulai', '01/01/2026'], ['Laba dibagi', 'Setiap tahun'], ['Tutup rugi tahun lalu dulu', 'Ya'], [], ['Nama pos', 'Tujuan', 'Persen (%)'], ['PADes', 'Bagi hasil Desa (PADes)', 40], ['Cadangan', 'Laba dicadangkan', 60]] },
+      { sheet: 'BUKU KAS', data: [['Tanggal', 'Uraian', 'Penerimaan', 'Pengeluaran', 'Kategori', 'Unit', 'Kas'], ['05/01/2026', 'Setoran modal', 1_000_000, null, 'Penyertaan modal desa', '', 'BNI Sabun'], ['06/01/2026', 'Beli bahan sabun', null, 200_000, '', 'Produksi Sabun', 'BNI Sabun']] },
+      { sheet: 'SALDO AWAL', data: [['judul'], [], ['Pos', 'Kas / Unit', 'Nilai (Rp)'], ['Uang di kas/rekening', 'BNI Sabun', 5_000_000], ['Persediaan bahan baku', 'Produksi Sabun', 300_000], ['Persediaan barang dagangan', 'Produksi Sabun', 1], ['Penyertaan modal desa', '', 5_000_000], ['Uang di Kas Tunai', null, 100_000]] },
+    ];
+    const h = bacaTemplate(d, sheets);
+    expect(h.setup.profil).toEqual({ nama: 'BUM Desa Maju', desa: 'Wanio' });
+    expect(h.setup.unitBaru.map((u) => u.nama)).toEqual(['Air Bersih', 'Produksi Sabun']);
+    expect(h.setup.kasBaru.map((k) => k.nama)).toEqual(['BNI Sabun']);
+    // kas angka saja ditolak; persediaan dagang di unit produksi ditolak
+    expect(h.masalah.map((m) => m.sheet)).toEqual(['KAS & REKENING', 'SALDO AWAL']);
+    expect(h.transaksi).toHaveLength(2);
+    expect(h.saldoAwal!.kas.find((k) => k.saldo === 5_000_000)).toBeTruthy();
+    expect(h.saldoAwal!.kas.reduce((s, k) => s + k.saldo, 0)).toBe(5_100_000); // label lama tetap dikenal
+    // data asli belum berubah sebelum disimpan
+    expect(d.unit.some((u) => u.nama === 'Produksi Sabun')).toBe(false);
+
+    terapkanTemplate(d, h);
+    repostAll(d);
+    expect(d.profil.nama).toBe('BUM Desa Maju');
+    const sabun = d.unit.find((u) => u.nama === 'Produksi Sabun')!;
+    expect(sabun.sifat).toBe('produksi');
+    const bni = d.tempatUang.find((k) => k.nama === 'BNI Sabun')!;
+    expect(bni.unitId).toBe(sabun.id);
+    expect(d.transaksi.some((t) => t.unitId === sabun.id && t.kasId === bni.id)).toBe(true);
+    expect(d.aturan.at(-1)!.pos.map((p) => p.persen)).toEqual([40, 60]);
+    expect(neraca(d, '2026-01-31', 'gabungan').seimbang).toBe(true);
+
+    // impor ulang data dasar yang sama: tidak ada yang baru
+    const h2 = bacaTemplate(d, sheets.slice(0, 4));
+    expect(h2.setup.unitBaru).toEqual([]);
+    expect(h2.setup.kasBaru).toEqual([]);
+    expect(h2.setup.aturan).toBeUndefined();
+    expect(h2.setup.profil).toEqual({});
+  });
+
+  test('aturan yang totalnya bukan 100% ditolak', () => {
+    const d = siapkan();
+    const h = bacaTemplate(d, [{ sheet: 'ATURAN AD-ART', data: [['Nama pos', 'Tujuan', 'Persen'], ['PADes', 'Bagi hasil Desa', 30], ['Cadangan', 'Laba dicadangkan', 30]] }]);
+    expect(h.setup.aturan).toBeUndefined();
+    expect(h.masalah[0].pesan).toMatch(/100%/);
+  });
+});

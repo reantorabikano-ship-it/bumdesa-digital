@@ -1,7 +1,7 @@
 {
   "name": "bumdesa-digital",
   "private": true,
-  "version": "1.3.1",
+  "version": "1.4.0",
   "type": "module",
   "description": "BUM Desa Digital - pembukuan BUM Desa offline sesuai Kepmendesa PDTT 136/2022",
   "scripts": {

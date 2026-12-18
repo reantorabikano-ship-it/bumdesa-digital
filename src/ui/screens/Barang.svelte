@@ -1,4 +1,5 @@
 <script lang="ts">
+  import NumInput from '../components/NumInput.svelte';
   import { app, mutate, toast } from '../../lib/data/store.svelte';
   import { stokBarang, avgCost } from '../../lib/engine/posting';
   import { alasanTidakBisaHapusBarang, hapusBarang } from '../../lib/engine/setup';
@@ -102,7 +103,7 @@
       <div class="section">
         <div class="section-head">Stok awal</div>
         <div class="group">
-          <div class="row field"><label for="bq">Jumlah</label><input id="bq" type="number" min="0" step="any" inputmode="decimal" bind:value={baru.qtyAwal} /></div>
+          <div class="row field"><label for="bq">Jumlah</label><NumInput id="bq" desimal bind:value={baru.qtyAwal} /></div>
           <div class="row field"><label for="bp">Harga beli</label><RpInput id="bp" bind:value={baru.hargaPokokAwal} /></div>
         </div>
         <div class="section-foot">Pastikan total stok awal sama dengan nilai persediaan di Saldo awal.</div>

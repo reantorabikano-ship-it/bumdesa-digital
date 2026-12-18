@@ -1,4 +1,5 @@
 <script lang="ts">
+  import NumInput from './NumInput.svelte';
   import DateInput from './DateInput.svelte';
   import { app, mutate, simpanTransaksi, toast } from '../../lib/data/store.svelte';
   import { AKUN_ASET } from '../../lib/engine/aset';
@@ -209,7 +210,7 @@
     <div class="group">
       <div class="row field"><label for="as-nama">Nama aset</label><input id="as-nama" bind:value={asetBaru.nama} placeholder="Motor roda tiga" /></div>
       <div class="row field"><label for="as-jenis">Jenis</label><Select id="as-jenis" bind:value={asetBaru.jenis} options={jenisAsetOpts} onchange={() => (asetBaru.masaTahun = AKUN_ASET[asetBaru.jenis].masaTahun)} /></div>
-      {#if asetBaru.jenis !== 'tanah'}<div class="row field"><label for="as-masa">Masa manfaat</label><input id="as-masa" type="number" min="1" bind:value={asetBaru.masaTahun} /><span class="muted">tahun</span></div>{/if}
+      {#if asetBaru.jenis !== 'tanah'}<div class="row field"><label for="as-masa">Masa manfaat</label><NumInput id="as-masa" bind:value={asetBaru.masaTahun} /><span class="muted">tahun</span></div>{/if}
     </div>
     <div class="section-foot">Penyusutan dihitung otomatis setiap tutup bulan (garis lurus, mulai bulan berikutnya).</div>
   </div>
@@ -224,7 +225,7 @@
         <div class="row field"><label for="br-{i}">Barang</label>
           <Select id="br-{i}" bind:value={it.barangId} options={barangUnit.map((bb) => ({ v: bb.id, l: `${bb.nama} · stok ${stok.get(bb.id)?.qty ?? 0}` }))} onchange={() => { const bb = d.barang.find((x) => x.id === it.barangId); if (bb && jual) it.harga = bb.hargaJual; }} />
         </div>
-        <div class="row field"><label for="bq-{i}">Jumlah</label><input id="bq-{i}" type="number" min="0" step="any" bind:value={it.qty} /><span class="muted">{b?.satuan}</span></div>
+        <div class="row field"><label for="bq-{i}">Jumlah</label><NumInput id="bq-{i}" desimal bind:value={it.qty} /><span class="muted">{b?.satuan}</span></div>
         <div class="row field"><label for="bh-{i}">Harga {jual ? 'jual' : 'beli'}</label><RpInput id="bh-{i}" bind:value={it.harga} /></div>
         {#if jual}<div class="row"><span class="main t-foot muted">Harga pokok rata-rata</span><span class="t-foot muted num">{rupiah(avgCost(stok.get(it.barangId)))}</span></div>{/if}
         <button class="row tap danger center-text" onclick={() => items.splice(i, 1)}>Hapus barang ini</button>

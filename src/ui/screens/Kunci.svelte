@@ -1,17 +1,29 @@
 <script lang="ts">
-  import { app } from '../../lib/data/store.svelte';
+  import { app, persist } from '../../lib/data/store.svelte';
   import { hashPin } from '../pin';
   import Icon from '../components/Icon.svelte';
   let pin = $state('');
   let salah = $state(false);
+  // panjang PIN diketahui sejak versi 1.4; untuk PIN lama dicatat saat pertama berhasil dibuka
+  const panjang = $derived(app.data.pinPanjang);
+  let cekSedang = false;
   async function cek() {
-    if ((await hashPin(pin)) === app.data.pin) app.unlocked = true;
-    else { salah = true; pin = ''; }
+    if (cekSedang) return;
+    cekSedang = true;
+    const ok = (await hashPin(pin)) === app.data.pin;
+    cekSedang = false;
+    if (ok) {
+      if (app.data.pinPanjang !== pin.length) { app.data.pinPanjang = pin.length; persist(); }
+      app.unlocked = true;
+    } else { salah = true; pin = ''; }
   }
   function tekan(n: string) {
     salah = false;
     if (n === 'del') pin = pin.slice(0, -1);
-    else if (pin.length < 8) pin += n;
+    else if (pin.length < (panjang ?? 8)) {
+      pin += n;
+      if (panjang && pin.length === panjang) setTimeout(cek, 120); // langsung cek begitu PIN lengkap
+    }
   }
 </script>
 
@@ -19,7 +31,7 @@
   <img src="./icon.png" alt="" width="64" height="64" />
   <div class="t-title" style="margin-top:14px">Masukkan PIN</div>
   <div class="t-foot muted" style="margin-top:4px">{app.data.profil.nama}</div>
-  <div class="dots" class:goyang={salah}>{#each Array(Math.max(4, pin.length)) as _, i (i)}<span class:isi={i < pin.length}></span>{/each}</div>
+  <div class="dots" class:goyang={salah}>{#each Array(panjang ?? Math.max(4, pin.length)) as _, i (i)}<span class:isi={i < pin.length}></span>{/each}</div>
   <div class="t-foot" style="height:18px;color:var(--red)">{salah ? 'PIN salah, coba lagi' : ''}</div>
   <div class="pad">
     {#each ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as n (n)}<button onclick={() => tekan(n)}>{n}</button>{/each}

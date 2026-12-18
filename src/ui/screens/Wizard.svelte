@@ -10,8 +10,11 @@
   import IconBox from '../components/IconBox.svelte';
   import { hashPin } from '../pin';
   import { tglIndo } from '../../lib/engine/util';
+  import Impor from './Impor.svelte';
 
   let step = $state(0);
+  let tanyaCara = $state(false);
+  let excel = $state(false);
   let sudahJalan = $state<boolean | null>(null);
   let pin = $state('');
   let pin2 = $state('');
@@ -32,11 +35,16 @@
   function lanjut() {
     if (step === 1 && !p.nama.trim()) return toast('Isi dulu nama BUM Desa');
     persist();
+    if (step === 1 && !tanyaCara) { tanyaCara = true; window.scrollTo(0, 0); return; }
+    tanyaCara = false;
     step++;
     window.scrollTo(0, 0);
   }
   $effect(() => { if (step > 0) return saatKembali(() => kembali()); });
   function kembali() {
+    if (excel) { excel = false; return; }
+    if (tanyaCara) { tanyaCara = false; return; }
+    if (step === 2) { tanyaCara = true; step = 1; return; }
     if (step === 6 && sudahJalan !== null) { sudahJalan = null; return; }
     step--;
     window.scrollTo(0, 0);
@@ -45,7 +53,7 @@
     if (pin && !/^\d{4,8}$/.test(pin)) return toast('PIN harus 4 sampai 8 angka');
     if (pin && pin !== pin2) return toast('Kedua PIN tidak sama');
     const h = pin ? await hashPin(pin) : undefined;
-    mutate((d) => { d.pin = h; d.siap = true; }, ['Selesai pengaturan awal', app.data.profil.nama]);
+    mutate((d) => { d.pin = h; d.pinPanjang = pin ? pin.length : undefined; d.siap = true; }, ['Selesai pengaturan awal', app.data.profil.nama]);
     autoBackup(true);
   }
   const slide = [
@@ -75,6 +83,28 @@
     <div class="dots">{#each slide as _, i (i)}<button class="dot" class:on={hal === i} aria-label="Halaman {i + 1}" onclick={() => keHal(i)}></button>{/each}</div>
     <div class="intro-foot">
       <button class="btn block" onclick={() => (hal < slide.length - 1 ? keHal(hal + 1) : lanjut())}>{hal < slide.length - 1 ? 'Lanjut' : 'Mulai'}</button>
+    </div>
+  </div>
+{:else if excel}
+  <Impor onback={kembali} onSelesai={() => { excel = false; tanyaCara = false; step = 8; window.scrollTo(0, 0); }} />
+{:else if step === 1 && tanyaCara}
+  <div class="nama">
+    <div class="intro-top"><button class="nav-back" onclick={kembali} aria-label="Kembali"><Icon name="chevron-left" size={28} stroke={2.2} /></button></div>
+    <div class="nama-in">
+      <h1 class="t-title">Lengkapi data {p.nama.trim()}</h1>
+      <p class="muted" style="margin-top:8px">Profil, unit usaha, kas, saldo awal, dan catatan lama. Pilih cara yang paling nyaman.</p>
+      <div class="cara">
+        <button class="cara-btn" id="w-cara-langkah" onclick={lanjut}>
+          <IconBox name="list-checks" tone="blue" />
+          <div class="main"><div class="title">Isi langkah demi langkah</div><div class="sub">Dipandu di aplikasi. Bisa dilewati dan dilengkapi nanti.</div></div>
+          <Icon name="chevron-right" size={18} class="chev" />
+        </button>
+        <button class="cara-btn" id="w-cara-excel" onclick={() => { excel = true; window.scrollTo(0, 0); }}>
+          <IconBox name="file-spreadsheet" tone="green" />
+          <div class="main"><div class="title">Isi lewat Excel</div><div class="sub">Unduh template, isi di laptop atau HP, lalu impor sekaligus. Cocok bila sudah punya catatan lama.</div></div>
+          <Icon name="chevron-right" size={18} class="chev" />
+        </button>
+      </div>
     </div>
   </div>
 {:else if step === 1}
@@ -197,6 +227,13 @@
   .nama-input:focus { border-bottom-color: var(--accent); }
   .nama-input::placeholder { color: var(--label-3); font-weight: 500; }
   .w-head { padding: 8px 4px 22px; }
+  .cara { margin-top: 30px; width: 100%; max-width: 460px; display: flex; flex-direction: column; gap: 12px; text-align: left; }
+  .cara-btn { text-align: left; display: flex; align-items: center; gap: 14px; width: 100%; padding: 16px; border: 0; border-radius: var(--r); background: var(--bg-2); color: var(--label); font: inherit; cursor: pointer; box-shadow: var(--shadow-1); }
+  .cara-btn:active { background: var(--fill); }
+  .cara-btn :global(.chev) { color: var(--label-3); flex: none; }
+  .cara-btn .main { flex: 1; min-width: 0; }
+  .cara-btn .title { font-weight: 600; font-size: 17px; letter-spacing: -0.01em; }
+  .cara-btn .sub { margin-top: 3px; font-size: 14px; line-height: 1.4; color: var(--label-2); }
   .prog { height: 2px; background: var(--fill); margin: 0 8px; border-radius: 1px; overflow: hidden; }
   .prog div { height: 100%; background: var(--accent); transition: width 0.3s var(--ease); }
 </style>

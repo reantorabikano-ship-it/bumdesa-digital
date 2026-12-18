@@ -38,7 +38,7 @@ function addAccount(data: AppData, parent: string, name: string, normal: Account
 }
 
 /** Menambah unit usaha dari katalog atau buatan sendiri, lengkap dengan akun RK & sub-akun pendapatan. */
-export function tambahUnit(data: AppData, opts: { nama: string; katalog?: string; sifat?: Exclude<SifatUsaha, 'pusat'> }): Unit {
+export function tambahUnit(data: AppData, opts: { nama: string; katalog?: string; sifat?: Exclude<SifatUsaha, 'pusat'>; id?: string; modeStok?: Unit['modeStok'] }): Unit {
   const kat = KATALOG_USAHA.find((k) => k.key === opts.katalog);
   const sifat = kat?.sifat ?? opts.sifat ?? 'jasa';
   const akunRK = addAccount(data, '1.1.99.00', 'RK Unit ' + opts.nama, 'D');
@@ -47,15 +47,15 @@ export function tambahUnit(data: AppData, opts: { nama: string; katalog?: string
     const parent = sifat === 'dagang' ? '4.2.01.00' : sifat === 'produksi' ? '4.3.01.00' : '4.1.05.00';
     akunPendapatan = addAccount(data, parent, 'Pendapatan ' + opts.nama, 'K', 10);
   }
-  const unit: Unit = { id: uid(), nama: opts.nama, sifat, katalog: kat?.key ?? 'custom', akunPendapatan, akunRK, modeStok: 'opname', aktif: true };
+  const unit: Unit = { id: opts.id ?? uid(), nama: opts.nama, sifat, katalog: kat?.key ?? 'custom', akunPendapatan, akunRK, modeStok: opts.modeStok ?? 'opname', aktif: true };
   data.unit.push(unit);
   return unit;
 }
 
-export function tambahRekening(data: AppData, opts: { nama: string; noRekening?: string; unitId?: string; jenis?: TempatUang['jenis'] }): TempatUang {
+export function tambahRekening(data: AppData, opts: { nama: string; noRekening?: string; unitId?: string; jenis?: TempatUang['jenis']; id?: string }): TempatUang {
   const jenis = opts.jenis ?? 'bank';
   const akun = jenis === 'kecil' && !data.tempatUang.some((k) => k.akun === '1.1.01.98') ? '1.1.01.98' : addAccount(data, '1.1.01.00', jenis === 'bank' ? 'Kas di Bank ' + opts.nama : opts.nama, 'D', 2);
-  const k: TempatUang = { id: uid(), nama: opts.nama, jenis, akun, unitId: opts.unitId ?? PUSAT, noRekening: opts.noRekening, aktif: true };
+  const k: TempatUang = { id: opts.id ?? uid(), nama: opts.nama, jenis, akun, unitId: opts.unitId ?? PUSAT, noRekening: opts.noRekening, aktif: true };
   data.tempatUang.push(k);
   return k;
 }

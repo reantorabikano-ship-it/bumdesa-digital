@@ -94,6 +94,7 @@ import I_circle_check from '@lucide/svelte/icons/circle-check';
 import I_list_checks from '@lucide/svelte/icons/list-checks';
 import I_calculator from '@lucide/svelte/icons/calculator';
 import I_scale from '@lucide/svelte/icons/scale';
+import I_percent from '@lucide/svelte/icons/percent';
 import I_trending_up from '@lucide/svelte/icons/trending-up';
 import I_trending_down from '@lucide/svelte/icons/trending-down';
 import I_history from '@lucide/svelte/icons/history';
@@ -214,6 +215,7 @@ export const ICONS: Record<string, Component<any>> = {
   'list-checks': I_list_checks,
   'calculator': I_calculator,
   'scale': I_scale,
+  'percent': I_percent,
   'trending-up': I_trending_up,
   'trending-down': I_trending_down,
   'history': I_history,

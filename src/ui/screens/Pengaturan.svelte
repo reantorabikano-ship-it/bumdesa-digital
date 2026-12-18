@@ -1,4 +1,5 @@
 <script lang="ts">
+  import NumInput from '../components/NumInput.svelte';
   import { app, mutate, persist, toast } from '../../lib/data/store.svelte';
   import { accountIndex } from '../../lib/engine/ledger';
   import { alasanTidakBisaHapusKategori, hapusKategori, dataKosong } from '../../lib/engine/setup';
@@ -50,12 +51,12 @@
     const ulang = await tanya({ judul: 'Ulangi PIN', ok: 'Simpan', input: { sandi: true, angka: true } });
     if (ulang !== pin) return toast('PIN tidak sama, coba lagi');
     const h = await hashPin(pin);
-    mutate((d) => { d.pin = h; }, ['Ubah PIN', 'dipasang']);
+    mutate((d) => { d.pin = h; d.pinPanjang = pin.length; }, ['Ubah PIN', 'dipasang']);
     toast('PIN disimpan');
   }
   async function hapusPin() {
     if (!(await konfirmasi({ judul: 'Hapus PIN?', pesan: 'Aplikasi akan terbuka tanpa PIN.', ok: 'Hapus', bahaya: true }))) return;
-    mutate((d) => { d.pin = undefined; }, ['Ubah PIN', 'dihapus']);
+    mutate((d) => { d.pin = undefined; d.pinPanjang = undefined; }, ['Ubah PIN', 'dihapus']);
     toast('PIN dihapus');
   }
   async function hapusSemua() {
@@ -126,9 +127,9 @@
   <div class="section">
     <div class="section-head">Kualitas piutang (SK Direktur)</div>
     <div class="group">
-      <div class="row field"><label for="tp-1">Lancar sampai</label><input id="tp-1" type="number" inputmode="numeric" bind:value={app.data.tarifPiutang.lancarHari} onchange={persist} /><span class="muted">hari</span></div>
-      <div class="row field"><label for="tp-2">Kurang lancar sampai</label><input id="tp-2" type="number" inputmode="numeric" bind:value={app.data.tarifPiutang.kurangLancarHari} onchange={persist} /><span class="muted">hari</span></div>
-      <div class="row field"><label for="tp-3">Diragukan sampai</label><input id="tp-3" type="number" inputmode="numeric" bind:value={app.data.tarifPiutang.diragukanHari} onchange={persist} /><span class="muted">hari</span></div>
+      <div class="row field"><label for="tp-1">Lancar sampai</label><NumInput id="tp-1" bind:value={app.data.tarifPiutang.lancarHari} onchange={persist} /><span class="muted">hari</span></div>
+      <div class="row field"><label for="tp-2">Kurang lancar sampai</label><NumInput id="tp-2" bind:value={app.data.tarifPiutang.kurangLancarHari} onchange={persist} /><span class="muted">hari</span></div>
+      <div class="row field"><label for="tp-3">Diragukan sampai</label><NumInput id="tp-3" bind:value={app.data.tarifPiutang.diragukanHari} onchange={persist} /><span class="muted">hari</span></div>
     </div>
     <div class="section-foot">Dihitung dari hari lewat jatuh tempo. Lebih dari batas "diragukan" dianggap macet.</div>
   </div>
@@ -137,7 +138,7 @@
     <div class="section-head">Tarif penyisihan piutang</div>
     <div class="group">
       {#each ['Lancar', 'Kurang lancar', 'Diragukan', 'Macet'] as l, i (l)}
-        <div class="row field"><label for="tr-{i}">{l}</label><input id="tr-{i}" type="number" step="0.1" inputmode="decimal" bind:value={app.data.tarifPiutang.persen[i]} onchange={persist} /><span class="muted">%</span></div>
+        <div class="row field"><label for="tr-{i}">{l}</label><NumInput id="tr-{i}" desimal bind:value={app.data.tarifPiutang.persen[i]} onchange={persist} /><span class="muted">%</span></div>
       {/each}
     </div>
   </div>

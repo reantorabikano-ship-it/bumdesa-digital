@@ -1,4 +1,5 @@
 <script lang="ts">
+  import NumInput from './NumInput.svelte';
   import DateInput from './DateInput.svelte';
   import { app, mutate, toast } from '../../lib/data/store.svelte';
   import { simpanAturan } from '../../lib/engine/setup';
@@ -71,7 +72,7 @@
     <div class="group" style="margin-bottom:10px">
       <div class="row field"><label for="p-nama-{i}">Nama pos</label><input id="p-nama-{i}" bind:value={p.nama} placeholder="Dana sosial" /></div>
       <div class="row field"><label for="p-tj-{i}">Masuk ke</label><Select id="p-tj-{i}" bind:value={p.tujuan} options={TUJUAN.map((t) => ({ v: t.v, l: t.l }))} /></div>
-      <div class="row field"><label for="p-ps-{i}">Persentase</label><input id="p-ps-{i}" type="number" min="0" max="100" step="0.01" inputmode="decimal" bind:value={p.persen} /><span class="muted">%</span></div>
+      <div class="row field"><label for="p-ps-{i}">Persentase</label><NumInput id="p-ps-{i}" desimal bind:value={p.persen} /><span class="muted">%</span></div>
       <button class="row tap danger center-text" onclick={() => a.pos.splice(i, 1)}>Hapus pos ini</button>
     </div>
   {/each}

@@ -211,5 +211,7 @@ export interface AppData {
   bulanDitutup: string[];
   riwayat: { waktu: string; aksi: string; detail: string }[];
   pin?: string; // hash
+  /** jumlah angka PIN, untuk menampilkan titik yang pas di layar PIN */
+  pinPanjang?: number;
   cadanganTerakhir?: string;
 }

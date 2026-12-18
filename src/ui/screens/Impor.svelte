@@ -2,7 +2,7 @@
   import readXlsxFile from 'read-excel-file/browser';
   import { app, imporTemplate, toast } from '../../lib/data/store.svelte';
   import { pilihFile, simpanDanBagikan } from '../../lib/data/files';
-  import { bacaTemplate, type HasilTemplate } from '../../lib/engine/imporTemplate';
+  import { PROFIL_BARIS, adaSetup, bacaTemplate, type HasilTemplate } from '../../lib/engine/imporTemplate';
   import { ringkasSaldoAwal } from '../../lib/engine/saldoAwal';
   import { buatTemplateImpor } from '../../lib/export/templateImpor';
   import { rupiah, tglIndo } from '../../lib/engine/util';
@@ -12,6 +12,7 @@
   import IconBox from '../components/IconBox.svelte';
   import { back } from '../nav.svelte';
 
+  let { onSelesai, onback }: { onSelesai?: () => void; onback?: () => void } = $props();
   let hasil = $state<HasilTemplate | null>(null);
   let namaFile = $state('');
   let sibuk = $state(false);
@@ -23,7 +24,9 @@
   const keluar = $derived(tx.filter((t) => t.tx.jenis === 'keluar').reduce((s, t) => s + t.tx.nominal, 0));
   const ditebak = $derived(tx.filter((t) => t.tebak));
   const sa = $derived(hasil?.saldoAwal ? ringkasSaldoAwal(hasil.saldoAwal) : null);
-  const adaIsi = $derived(!!hasil && (tx.length > 0 || !!hasil.saldoAwal || hasil.barang.length > 0));
+  const st = $derived(hasil?.setup);
+  const adaIsi = $derived(!!hasil && (tx.length > 0 || !!hasil.saldoAwal || hasil.barang.length > 0 || adaSetup(hasil.setup)));
+  const profilDiubah = $derived(st ? PROFIL_BARIS.filter(([k]) => (k === 'mulai' ? !!st.mulai : k in st.profil)).map(([, l]) => l) : []);
   const sudahAdaSA = $derived(app.data.transaksi.some((t) => t.jenis === 'saldo_awal' && !t.batal));
   const kat = (id?: string) => app.data.kategori.find((k) => k.id === id)?.nama ?? '';
 
@@ -58,9 +61,11 @@
     if (hasil.saldoAwal && sudahAdaSA && !(await konfirmasi({ judul: 'Ganti saldo awal?', pesan: 'Saldo awal yang sudah ada di aplikasi akan diganti dengan isi file ini.', ok: 'Ganti' }))) return;
     try {
       imporTemplate($state.snapshot(hasil) as HasilTemplate);
-      const bag = [tx.length && `${tx.length} transaksi`, hasil.saldoAwal && 'saldo awal', hasil.barang.length && `${hasil.barang.length} barang`].filter(Boolean).join(', ');
+      const s = hasil.setup;
+      const bag = [profilDiubah.length && 'profil', s.unitBaru.length && `${s.unitBaru.length} unit`, s.kasBaru.length && `${s.kasBaru.length} kas`, s.aturan && 'aturan AD/ART', tx.length && `${tx.length} transaksi`, hasil.saldoAwal && 'saldo awal', hasil.barang.length && `${hasil.barang.length} barang`].filter(Boolean).join(', ');
       toast(`Berhasil diimpor: ${bag}`);
-      back();
+      if (onSelesai) onSelesai();
+      else back();
     } catch (e) {
       toast('Gagal impor: ' + (e as Error).message);
     }
@@ -68,7 +73,7 @@
 </script>
 
 <div class="page">
-  <TopBar title="Impor dari Excel" large />
+  <TopBar title="Impor dari Excel" large {onback} />
   <p class="t-sub muted" style="margin:-4px 4px 22px;line-height:1.5">Pindahkan pembukuan lama sekaligus. Isi template di Excel dengan salin-tempel dari buku kas lama, lalu impor di sini.</p>
 
   <div class="section">
@@ -76,11 +81,11 @@
     <div class="group ic">
       <button class="row tap" onclick={unduhTemplate} disabled={sibukT}>
         <IconBox name="file-spreadsheet" tone="green" />
-        <div class="main"><div class="title">{sibukT ? 'Menyiapkan…' : 'Template Excel BUM Desa'}</div><div class="sub wrap">Buku Kas, Saldo Awal, Piutang & Utang, Aset Tetap, Barang & Stok</div></div>
+        <div class="main"><div class="title">{sibukT ? 'Menyiapkan…' : 'Template Excel BUM Desa'}</div><div class="sub wrap">Profil, Unit usaha, Kas & rekening, Aturan AD/ART, Buku Kas, Saldo awal, Piutang & Utang, Aset, Barang</div></div>
         <Icon name="share-2" size={18} class="chev" />
       </button>
     </div>
-    <div class="section-foot">Pilihan kategori, unit, dan kas di template sudah sesuai data BUM Desa ini. Isi sheet yang diperlukan saja.</div>
+    <div class="section-foot">Template sudah terisi data BUM Desa ini. Unit dan kas yang Anda tambahkan di Excel langsung muncul sebagai pilihan di sheet lain. Isi sheet yang diperlukan saja.</div>
   </div>
 
   <div class="section">
@@ -98,6 +103,18 @@
     <div class="section">
       <div class="section-head">3 · Periksa sebelum disimpan</div>
       <div class="group ic">
+        {#if profilDiubah.length}
+          <div class="row"><IconBox name="building" tone="gray" /><div class="main"><div class="title">Profil diperbarui</div><div class="sub wrap">{profilDiubah.join(', ')}{st?.mulai ? ` · mulai ${tglIndo(st.mulai)}` : ''}</div></div></div>
+        {/if}
+        {#if st?.unitBaru.length || st?.unitUbah.length}
+          <div class="row"><IconBox name="store" tone="orange" /><div class="main"><div class="title">{st.unitBaru.length} unit usaha baru</div><div class="sub wrap">{st.unitBaru.map((u) => u.nama).join(', ') || 'Cara catat stok diperbarui'}</div></div></div>
+        {/if}
+        {#if st?.kasBaru.length || st?.kasUbah.length}
+          <div class="row"><IconBox name="wallet" tone="green" /><div class="main"><div class="title">{st.kasBaru.length} kas/rekening baru</div><div class="sub wrap">{st.kasBaru.map((k) => k.nama).join(', ') || 'Nomor rekening diperbarui'}</div></div></div>
+        {/if}
+        {#if st?.aturan}
+          <div class="row"><IconBox name="percent" tone="indigo" /><div class="main"><div class="title">Aturan pembagian laba</div><div class="sub wrap">{st.aturan.pos.map((x) => `${x.nama} ${x.persen}%`).join(' · ')}</div></div></div>
+        {/if}
         {#if tx.length}
           <div class="row"><IconBox name="book-open" tone="green" /><div class="main"><div class="title">{tx.length} transaksi</div><div class="sub wrap">Masuk {rupiah(masuk)} · Keluar {rupiah(keluar)}</div></div></div>
         {/if}

@@ -16,6 +16,13 @@
   // posisi tampilan kalender
   let th = $state(0);
   let bl = $state(0);
+  // tampilan: hari (kalender), bulan (12 bulan), tahun (daftar tahun)
+  let lihat = $state<'hari' | 'bulan' | 'tahun'>('hari');
+  const thIni = Number(today().slice(0, 4));
+  const daftarTahun = Array.from({ length: thIni + 6 - 2000 }, (_, i) => 2000 + i);
+  function gulirKeTahun(node: HTMLElement) {
+    node.querySelector('.pilih')?.scrollIntoView({ block: 'center' });
+  }
 
   const teks = $derived.by(() => {
     if (!value) return kosong ?? (mode === 'month' ? 'Pilih bulan' : 'Pilih tanggal');
@@ -27,6 +34,7 @@
     const dasar = value || today();
     th = Number(dasar.slice(0, 4));
     bl = Number(dasar.slice(5, 7)) - 1;
+    lihat = mode === 'month' ? 'bulan' : 'hari';
     open = true;
   }
   function set(v: string) {
@@ -59,15 +67,29 @@
   <Popover anchor={btn} onclose={() => (open = false)} width={mode === 'month' ? 300 : 320}>
     <div class="cal">
       <div class="cal-head">
-        <div class="cal-title">{mode === 'month' ? th : `${BLN[bl]} ${th}`}</div>
-        <button type="button" class="cal-nav" aria-label="Sebelumnya" onclick={() => (mode === 'month' ? th-- : geser(-1))}><Icon name="chevron-left" size={22} stroke={2.2} /></button>
-        <button type="button" class="cal-nav" aria-label="Berikutnya" onclick={() => (mode === 'month' ? th++ : geser(1))}><Icon name="chevron-right" size={22} stroke={2.2} /></button>
+        <button type="button" class="cal-title" class:buka={lihat === 'tahun'} onclick={() => (lihat = lihat === 'tahun' ? (mode === 'month' ? 'bulan' : 'hari') : 'tahun')} aria-label="Pilih tahun">
+          {lihat === 'hari' ? `${BLN[bl]} ${th}` : th}<Icon name="chevron-right" size={18} stroke={2.4} />
+        </button>
+        {#if lihat !== 'tahun'}
+          <button type="button" class="cal-nav" aria-label="Sebelumnya" onclick={() => (lihat === 'bulan' ? th-- : geser(-1))}><Icon name="chevron-left" size={22} stroke={2.2} /></button>
+          <button type="button" class="cal-nav" aria-label="Berikutnya" onclick={() => (lihat === 'bulan' ? th++ : geser(1))}><Icon name="chevron-right" size={22} stroke={2.2} /></button>
+        {/if}
       </div>
-      {#if mode === 'month'}
+      {#if lihat === 'tahun'}
+        <div class="cal-years" use:gulirKeTahun>
+          {#each daftarTahun as y (y)}
+            <button type="button" class="cal-m" class:pilih={y === th} class:kini={y === thIni} onclick={() => { th = y; lihat = 'bulan'; }}>{y}</button>
+          {/each}
+        </div>
+      {:else if lihat === 'bulan'}
         <div class="cal-months">
           {#each BLN3 as b, i (b)}
             {@const v = `${th}-${pad(i + 1)}`}
-            <button type="button" class="cal-m" class:pilih={v === value} class:kini={v === hariIni.slice(0, 7)} onclick={() => set(v)}>{b}</button>
+            {#if mode === 'month'}
+              <button type="button" class="cal-m" class:pilih={v === value} class:kini={v === hariIni.slice(0, 7)} onclick={() => set(v)}>{b}</button>
+            {:else}
+              <button type="button" class="cal-m" class:pilih={v === value?.slice(0, 7)} class:kini={v === hariIni.slice(0, 7)} onclick={() => { bl = i; lihat = 'hari'; }}>{b}</button>
+            {/if}
           {/each}
         </div>
       {:else}
