@@ -36,10 +36,10 @@ APK dan installer Windows dibuat otomatis oleh GitHub Actions (`.github/workflow
 
 | Installer | Untuk | Pembungkus |
 |---|---|---|
-| `…-Windows-10-11.exe` | Windows 10 dan 11 | Electron 45 (selalu patch terbaru) |
-| `…-Windows-8.exe` | Windows 8 dan 8.1 | Electron 22, versi terakhir yang masih jalan di Windows 8 |
+| `…-Windows-10-11.exe` | Windows 10 dan 11, 64-bit | Electron 45 (selalu patch terbaru) |
+| `…-Windows-8.exe` | Windows 8 dan 8.1 (64/32-bit), juga Windows 10 32-bit | Electron 22, versi terakhir yang masih jalan di Windows 8 |
 
-- Kedua installer berisi versi 64-bit dan 32-bit. Installer memilih sendiri sesuai Windows-nya.
+- Electron 45 tidak lagi menyediakan versi 32-bit. Installer Windows 8 berisi 64-bit dan 32-bit dan memilih sendiri.
 - Kode web yang dipakai sama dengan APK (`dist/`). Yang berbeda hanya `electron/main.cjs` dan `electron/preload.cjs`:
   data disimpan sebagai file di `%APPDATA%\BUM Desa Digital\data\appdata.json` (dengan salinan `.bak`), file laporan
   disimpan lewat jendela "Simpan sebagai", dan cadangan otomatis ada di `%APPDATA%\BUM Desa Digital\cadangan`.

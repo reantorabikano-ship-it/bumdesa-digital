@@ -137,10 +137,10 @@ jobs:
                 'Unduh sesuai perangkat:' \
                 '' \
                 '- **HP / tablet Android 7.0 ke atas**: file `.apk`' \
-                '- **Komputer Windows 10 atau 11**: file `-Windows-10-11.exe`' \
-                '- **Komputer Windows 8 atau 8.1**: file `-Windows-8.exe`' \
+                '- **Komputer Windows 10 atau 11 (64-bit)**: file `-Windows-10-11.exe`' \
+                '- **Komputer Windows 8 atau 8.1, atau Windows 10 32-bit**: file `-Windows-8.exe`' \
                 '' \
-                'Installer Windows berisi versi 64-bit dan 32-bit. Bila muncul peringatan SmartScreen, pilih *More info* lalu *Run anyway*.' \
+                'Bila muncul peringatan SmartScreen, pilih *More info* lalu *Run anyway*.' \
                 'Data di HP dan komputer terpisah. Pindahkan lewat Lainnya > Cadangan & pulihkan.')"
           fi
 

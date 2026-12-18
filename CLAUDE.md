@@ -73,6 +73,7 @@ android/          proyek Android Capacitor
 - `simpanDanBagikan` di Windows membuka "Simpan sebagai" lalu Explorer; mengembalikan '' bila dibatalkan.
 - Teks layar yang menyebut perangkat memakai `PERANGKAT` ("HP"/"komputer"), bukan "HP" langsung.
 - Electron 22 = versi terakhir untuk Windows 7/8/8.1; jangan naikkan varian `win8`. Fitur web baru harus tetap jalan di Chromium 108.
+- Installer win10 hanya x64 (Electron baru tanpa ia32); installer win8 x64 + ia32 dan juga dipakai Windows 10 32-bit.
 - Satu jendela saja (single instance lock) agar data tidak saling menimpa. Tanpa bilah menu; Esc = kembali, Ctrl +/−/0 = zoom, F11 = layar penuh.
 
 ## Impor Excel (fitur andalan)

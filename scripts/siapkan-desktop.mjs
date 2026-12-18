@@ -17,8 +17,10 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const [varian, versiElectron, versiArg] = process.argv.slice(2);
 
 const VARIAN = {
-  win10: { label: 'Windows-10-11', ket: 'Windows 10 dan 11' },
-  win8: { label: 'Windows-8', ket: 'Windows 8 dan 8.1' },
+  // Electron baru tidak lagi menyediakan versi 32-bit Windows. Windows 10 32-bit memakai installer win8
+  // (Electron 22 juga jalan di Windows 10).
+  win10: { label: 'Windows-10-11', ket: 'Windows 10 dan 11', arch: ['x64'] },
+  win8: { label: 'Windows-8', ket: 'Windows 8 dan 8.1', arch: ['x64', 'ia32'] },
 };
 
 if (!VARIAN[varian] || !/^\d+\.\d+\.\d+/.test(versiElectron ?? '')) {
@@ -36,7 +38,7 @@ if (!existsSync(join(root, 'dist', 'index.html'))) {
 
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const versi = versiArg || pkg.version;
-const { label, ket } = VARIAN[varian];
+const { label, ket, arch } = VARIAN[varian];
 const out = join(root, '.desktop', varian);
 
 rmSync(out, { recursive: true, force: true });
@@ -63,8 +65,8 @@ const proyek = {
     asar: true,
     npmRebuild: false,
     win: {
-      // Satu installer berisi versi 64-bit dan 32-bit; installer memilih sendiri sesuai Windows-nya.
-      target: [{ target: 'nsis', arch: ['x64', 'ia32'] }],
+      // Bila berisi 64-bit dan 32-bit, installer memilih sendiri sesuai Windows-nya.
+      target: [{ target: 'nsis', arch }],
       icon: 'build/icon.png',
       artifactName: `BUM-Desa-Digital-\${version}-${label}.\${ext}`,
     },
