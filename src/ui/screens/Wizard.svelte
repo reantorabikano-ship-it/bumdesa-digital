@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DateInput from '../components/DateInput.svelte';
   import { app, mutate, persist, toast, autoBackup } from '../../lib/data/store.svelte';
   import UnitManager from '../components/UnitManager.svelte';
   import RekeningManager from '../components/RekeningManager.svelte';
@@ -104,7 +105,7 @@
       <button class="btn block" onclick={lanjut}>Lanjut</button>
     {:else if step === 2}
       <div class="section">
-        <div class="group"><div class="row field"><label for="w-mulai">Mulai tanggal</label><input id="w-mulai" type="date" bind:value={app.data.mulaiPembukuan} /></div></div>
+        <div class="group"><div class="row field"><label for="w-mulai">Mulai tanggal</label><DateInput id="w-mulai" bind:value={app.data.mulaiPembukuan} /></div></div>
         <div class="section-foot">Transaksi sebelum {tglIndo(app.data.mulaiPembukuan)} tidak dicatat satu per satu. Posisinya diisi sekali sebagai saldo awal.</div>
       </div>
       <button class="btn block" onclick={lanjut}>Lanjut</button>

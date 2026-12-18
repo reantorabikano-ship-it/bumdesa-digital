@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DateInput from './DateInput.svelte';
   import { app, mutate, toast } from '../../lib/data/store.svelte';
   import { simpanAturan } from '../../lib/engine/setup';
   import type { AturanADART, PosPembagian, TujuanPos } from '../../lib/engine/types';
@@ -58,7 +59,7 @@
   <div class="section-head">Dokumen</div>
   <div class="group">
     <div class="row field"><label for="a-no">Nomor AD/ART</label><input id="a-no" bind:value={a.nomorDokumen} placeholder="AD/ART No. 01/2025" /></div>
-    <div class="row field"><label for="a-mulai">Berlaku mulai</label><input id="a-mulai" type="date" bind:value={a.berlakuMulai} /></div>
+    <div class="row field"><label for="a-mulai">Berlaku mulai</label><DateInput id="a-mulai" bind:value={a.berlakuMulai} /></div>
     <div class="row field"><label for="a-frek">Laba dibagi</label><Select id="a-frek" bind:value={a.frekuensi} options={[{ v: 'tahunan', l: 'Setiap tahun' }, { v: 'semester', l: 'Setiap semester' }, { v: 'bulanan', l: 'Setiap bulan' }]} /></div>
     <div class="row"><div class="main"><div class="title wrap">Tutup rugi tahun lalu dulu</div><div class="sub wrap">Laba dipakai menutup rugi sebelumnya sebelum dibagi.</div></div><Switch bind:checked={a.tutupRugiDulu} label="Tutup rugi dulu" /></div>
   </div>

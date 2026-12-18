@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DateInput from './DateInput.svelte';
   import { app, mutate, toast } from '../../lib/data/store.svelte';
   import { inputKosong, ringkasSaldoAwal, simpanSaldoAwal, type InputSaldoAwal } from '../../lib/engine/saldoAwal';
   import { AKUN_ASET } from '../../lib/engine/aset';
@@ -77,7 +78,7 @@
     <div class="group" style="margin-bottom:10px">
       <div class="row field"><label for="pp-{i}">Pelanggan</label><input id="pp-{i}" bind:value={p.pihak} placeholder="Nama" /></div>
       <div class="row field"><label for="pj-{i}">Jumlah</label><RpInput id="pj-{i}" bind:value={p.jumlah} /></div>
-      <div class="row field"><label for="pt-{i}">Jatuh tempo</label><input id="pt-{i}" type="date" bind:value={p.jatuhTempo} /></div>
+      <div class="row field"><label for="pt-{i}">Jatuh tempo</label><DateInput id="pt-{i}" bind:value={p.jatuhTempo} /></div>
       {#if multi}<div class="row field"><label for="pu-{i}">Unit</label><Select id="pu-{i}" bind:value={p.unitId} options={unitOpts} /></div>{/if}
       <button class="row tap danger center-text" onclick={() => inp.piutang.splice(i, 1)}>Hapus piutang ini</button>
     </div>
@@ -109,7 +110,7 @@
     <div class="group" style="margin-bottom:10px">
       <div class="row field"><label for="an-{i}">Nama aset</label><input id="an-{i}" bind:value={a.nama} placeholder="Motor roda tiga" /></div>
       <div class="row field"><label for="aj-{i}">Jenis</label><Select id="aj-{i}" bind:value={a.jenis} options={jenisOpts} /></div>
-      <div class="row field"><label for="at-{i}">Tanggal beli</label><input id="at-{i}" type="date" bind:value={a.tanggalPerolehan} /></div>
+      <div class="row field"><label for="at-{i}">Tanggal beli</label><DateInput id="at-{i}" bind:value={a.tanggalPerolehan} /></div>
       <div class="row field"><label for="ah-{i}">Harga beli</label><RpInput id="ah-{i}" bind:value={a.harga} /></div>
       <div class="row field"><label for="ak-{i}">Sudah disusutkan</label><RpInput id="ak-{i}" bind:value={a.akumulasi} /></div>
       {#if multi}<div class="row field"><label for="au-{i}">Unit</label><Select id="au-{i}" bind:value={a.unitId} options={unitOpts} /></div>{/if}
@@ -129,7 +130,7 @@
     <div class="group" style="margin-bottom:10px">
       <div class="row field"><label for="un-{i}">Kepada</label><input id="un-{i}" bind:value={u.pihak} placeholder="Nama" /></div>
       <div class="row field"><label for="uj-{i}">Jumlah</label><RpInput id="uj-{i}" bind:value={u.jumlah} /></div>
-      <div class="row field"><label for="ut-{i}">Jatuh tempo</label><input id="ut-{i}" type="date" bind:value={u.jatuhTempo} /></div>
+      <div class="row field"><label for="ut-{i}">Jatuh tempo</label><DateInput id="ut-{i}" bind:value={u.jatuhTempo} /></div>
       <div class="row"><span class="main">Jangka panjang (lebih dari 1 tahun)</span><Switch bind:checked={u.jangkaPanjang} label="Jangka panjang" /></div>
       <button class="row tap danger center-text" onclick={() => inp.utang.splice(i, 1)}>Hapus utang ini</button>
     </div>

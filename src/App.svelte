@@ -16,6 +16,10 @@
   onMount(() => {
     initTema();
     load();
+    // Saat kembali dari aplikasi lain, buang pilihan teks yang tersisa agar bilah Salin/Bagikan tidak muncul.
+    const bersih = () => { if (document.visibilityState === 'visible') window.getSelection()?.removeAllRanges(); };
+    document.addEventListener('visibilitychange', bersih);
+    return () => document.removeEventListener('visibilitychange', bersih);
   });
 
   const tabs: { id: Tab; label: string; ico: string }[] = [

@@ -8,6 +8,10 @@ const config: CapacitorConfig = {
     allowMixedContent: false,
   },
   plugins: {
+    // WebView Android lama: Capacitor menyuntikkan --safe-area-inset-* agar konten tidak tertutup bilah status.
+    SystemBars: {
+      insetsHandling: 'css',
+    },
     CapacitorSQLite: {
       androidIsEncryption: false,
     },

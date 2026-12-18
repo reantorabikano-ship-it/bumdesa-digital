@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DateInput from '../components/DateInput.svelte';
   import { app } from '../../lib/data/store.svelte';
   import { namaBulan, tglIndo } from '../../lib/engine/util';
   import { push } from '../nav.svelte';
@@ -31,12 +32,12 @@
       <button class:on={lp.preset === 'bebas'} onclick={() => (lp.preset = 'bebas')}>Rentang</button>
     </div>
     <div class="group">
-      {#if lp.preset === 'bulan'}<div class="row field"><label for="lp-b">Bulan</label><input id="lp-b" type="month" bind:value={lp.bulan} /></div>{/if}
+      {#if lp.preset === 'bulan'}<div class="row field"><label for="lp-b">Bulan</label><DateInput id="lp-b" mode="month" bind:value={lp.bulan} /></div>{/if}
       {#if lp.preset === 'semester' || lp.preset === 'tahun'}<div class="row field"><label for="lp-t">Tahun</label><Select id="lp-t" bind:value={lp.tahun} options={tahunOpts} /></div>{/if}
       {#if lp.preset === 'semester'}<div class="row field"><label for="lp-s">Semester</label><Select id="lp-s" bind:value={lp.semester} options={[{ v: 1, l: 'I (Januari–Juni)' }, { v: 2, l: 'II (Juli–Desember)' }]} /></div>{/if}
       {#if lp.preset === 'bebas'}
-        <div class="row field"><label for="lp-d">Dari</label><input id="lp-d" type="date" bind:value={lp.dari} /></div>
-        <div class="row field"><label for="lp-k">Sampai</label><input id="lp-k" type="date" bind:value={lp.sampai} /></div>
+        <div class="row field"><label for="lp-d">Dari</label><DateInput id="lp-d" bind:value={lp.dari} /></div>
+        <div class="row field"><label for="lp-k">Sampai</label><DateInput id="lp-k" bind:value={lp.sampai} /></div>
       {/if}
       {#if d.unit.length > 1}<div class="row field"><label for="lp-u">Cakupan</label><Select id="lp-u" bind:value={lp.scope} options={scopeOpts} /></div>{/if}
     </div>

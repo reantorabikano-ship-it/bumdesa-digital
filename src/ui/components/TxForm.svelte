@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DateInput from './DateInput.svelte';
   import { app, mutate, simpanTransaksi, toast } from '../../lib/data/store.svelte';
   import { AKUN_ASET } from '../../lib/engine/aset';
   import { accountIndex } from '../../lib/engine/ledger';
@@ -152,7 +153,7 @@
 
 <div class="section">
   <div class="group">
-    <div class="row field"><label for="tx-tgl">Tanggal</label><input id="tx-tgl" type="date" bind:value={f.tanggal} /></div>
+    <div class="row field"><label for="tx-tgl">Tanggal</label><DateInput id="tx-tgl" bind:value={f.tanggal} /></div>
     {#if jenis !== 'pindah' && jenis !== 'jual_aset' && unitOpts.length > 1}
       <div class="row field"><label for="tx-unit">Unit usaha</label><Select id="tx-unit" bind:value={f.unitId} options={unitOpts} /></div>
     {/if}
@@ -169,7 +170,7 @@
       </div>
     {/if}
     {#if jenis === 'jual_tempo' || jenis === 'beli_tempo'}
-      <div class="row field"><label for="tx-jt">Jatuh tempo</label><input id="tx-jt" type="date" bind:value={f.jatuhTempo} /></div>
+      <div class="row field"><label for="tx-jt">Jatuh tempo</label><DateInput id="tx-jt" bind:value={f.jatuhTempo} /></div>
     {/if}
     {#if jenis === 'beli_tempo'}
       <div class="row field"><label for="tx-beli">Yang dibeli</label><Select id="tx-beli" bind:value={pilihBeliTempo} options={pilihanBeliTempo.map((o) => ({ v: o.v, l: o.l }))} /></div>
