@@ -11,7 +11,7 @@ menyusun jurnal dan laporan keuangan resmi sesuai **Kepmendesa PDTT No. 136 Tahu
 
 - Pemilik: Rean (GitHub `reantorabikano-ship-it`). Berbahasa Indonesia, zona waktu Asia/Jakarta (WIB).
 - Repo: https://github.com/reantorabikano-ship-it/bumdesa-digital (privat), branch `main`.
-- Versi terakhir: **1.4.0** (19 Des 2026).
+- Versi terakhir: **1.5.0** (19 Des 2026).
 - Target: Android 7.0+ (minSdk 24), HP dan tablet. Juga **Windows** (dua installer: Windows 10/11 dengan Electron 45,
   Windows 8/8.1 dengan Electron 22). Tanpa internet, tanpa akun, tanpa server.
 - Pengguna sasaran: bendahara/pengurus BUM Desa yang bukan akuntan, sering "malas input" dan sudah punya catatan lama di Excel.
@@ -115,6 +115,8 @@ Untuk Windows, coba juga installer dari artifact Actions di Windows 10/11 dan, b
 
 ## Riwayat versi
 
+- **1.5.0** Versi Windows: installer Windows 10/11 64-bit (Electron 45) dan Windows 8/8.1 + Windows 10 32-bit (Electron 22);
+  data di %APPDATA%, simpan lewat "Simpan sebagai", teks layar menyebut HP/komputer.
 - **1.4.0** Template Excel lengkap (Profil, Unit, Kas, Aturan) dengan dropdown lintas sheet; impor tanpa data ganda; SALDO AWAL 3 kolom;
   pilihan "Isi lewat Excel" di awal; kalender pilih tahun; titik PIN sesuai panjang; angka bertitik; lembar gelap tidak tembus pandang di tablet.
 - **1.3.1** Tolak nama kas berisi angka saja; tebakan "pelunasan kasbon".
