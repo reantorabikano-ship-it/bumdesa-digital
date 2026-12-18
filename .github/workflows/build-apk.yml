@@ -48,11 +48,16 @@ jobs:
         env:
           INPUT_TAG: ${{ github.event.inputs.tag }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           TAG=""
           if [[ -n "$RELEASE_TAG" ]]; then TAG="$RELEASE_TAG"
           elif [[ -n "$INPUT_TAG" ]]; then TAG="$INPUT_TAG"
-          elif [[ "$GITHUB_REF" == refs/tags/* ]]; then TAG="$RILIS"
+          elif [[ "$GITHUB_REF" == refs/tags/* ]]; then TAG="${GITHUB_REF#refs/tags/}"
+          elif [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF" == "refs/heads/main" ]]; then
+            # Rilis otomatis (disetujui pemilik repo): versi baru di package.json langsung diterbitkan.
+            VER=$(node -p "require('./package.json').version")
+            if ! gh release view "$VER" >/dev/null 2>&1; then TAG="$VER"; fi
           fi
           if [[ -n "$TAG" ]]; then
             echo "VERSION_NAME=${TAG#v}" >> "$GITHUB_ENV"
